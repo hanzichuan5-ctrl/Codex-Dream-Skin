@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex 梦幻皮肤制作"
+  short_description: "从效果图与本地素材生成可切换的 Windows Codex 主题"
+  default_prompt: "使用 $build-dream-skin-theme 根据 incoming-assets 中的素材创建新的 Windows Codex 本地主题。"

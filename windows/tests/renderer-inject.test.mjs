@@ -24,6 +24,8 @@ function createFixture({
   shellPresent,
   staleSkin = false,
   homePresent = false,
+  modernHomePresent = false,
+  modernTaskPresent = false,
   utilityPresent = false,
   shellAppearance = "dark",
   computedColorScheme = "",
@@ -95,16 +97,25 @@ function createFixture({
       return { left: 290, top: 36, width: 990, height: 784 };
     },
   };
-  const routeClasses = new Set();
+  const routeClasses = new Set(modernHomePresent ? ["[container-name:home-main-content]"] : []);
   const utilityClasses = new Set();
   const utilityNode = { classList: makeClassList(utilityClasses) };
   const routeMain = {
     classList: makeClassList(routeClasses),
+    prepend(node) {
+      node.parentElement = routeMain;
+      nodes.set(node.id, node);
+    },
+    append(node) {
+      node.parentElement = routeMain;
+      nodes.set(node.id, node);
+    },
     querySelectorAll(selector) {
       if (selector === '[class*="_homeUtilityBar_"]' && utilityPresent) return [utilityNode];
       return [];
     },
   };
+  const threadNode = { parentElement: routeMain, classList: makeClassList() };
   const staleHome = { classList: makeClassList(new Set(["dream-home"])) };
   const staleShell = { classList: makeClassList(new Set(["dream-home-shell"])) };
 
@@ -154,10 +165,13 @@ function createFixture({
       if (selector === '[role="main"]:has([data-testid="home-icon"])') {
         return hasShell && homePresent ? routeMain : null;
       }
+      if (selector === ".thread-scroll-container") {
+        return hasShell && modernTaskPresent ? threadNode : null;
+      }
       return null;
     },
     querySelectorAll(selector) {
-      if (selector === '[role="main"]') return hasShell ? [routeMain] : [];
+      if (selector === '[role="main"]') return hasShell && !modernTaskPresent ? [routeMain] : [];
       if (selector === ".dream-task") return routeClasses.has("dream-task") ? [routeMain] : [];
       if (selector === ".dream-home-utility") {
         return utilityClasses.has("dream-home-utility") ? [utilityNode] : [];
@@ -297,6 +311,29 @@ assert.equal(configured.routeClasses.has("dream-task"), false);
 assert.equal(configured.utilityClasses.has("dream-home-utility"), true);
 assert.equal(configured.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
 assert.equal(configured.utilityClasses.has("dream-home-utility"), false);
+
+const modernHome = createFixture({ shellPresent: true, modernHomePresent: true });
+vm.runInNewContext(payload, modernHome.context);
+assert.equal(modernHome.routeClasses.has("dream-home"), true);
+assert.equal(modernHome.routeClasses.has("dream-task"), false);
+assert.equal(modernHome.nodes.has("codex-dream-task-hero"), false);
+
+const heroTask = createFixture({ shellPresent: true });
+const heroTaskResult = vm.runInNewContext(buildPayload({
+  layout: { mode: "hero", taskHero: "compact" },
+}), heroTask.context);
+assert.equal(heroTaskResult.version, "1.3.0");
+assert.equal(heroTask.rootClasses.has("dream-layout-hero"), true);
+assert.equal(heroTask.nodes.has("codex-dream-task-hero"), true);
+assert.equal(heroTask.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
+assert.equal(heroTask.nodes.has("codex-dream-task-hero"), false);
+
+const modernHeroTask = createFixture({ shellPresent: true, modernTaskPresent: true });
+vm.runInNewContext(buildPayload({
+  layout: { mode: "hero", taskHero: "compact" },
+}), modernHeroTask.context);
+assert.equal(modernHeroTask.routeClasses.has("dream-task"), true);
+assert.equal(modernHeroTask.nodes.has("codex-dream-task-hero"), true);
 
 const analysisPixels = new Uint8ClampedArray(48 * 12 * 4);
 for (let index = 0; index < 48 * 12; index += 1) {

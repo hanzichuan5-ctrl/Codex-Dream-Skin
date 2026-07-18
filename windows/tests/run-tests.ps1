@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $Root 'scripts\common-windows.ps1')
 . (Join-Path $Root 'scripts\theme-windows.ps1')
+. (Join-Path $Root 'scripts\theme-package-windows.ps1')
 
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) "codex-dream-skin-tests-$PID-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
@@ -138,6 +139,19 @@ try {
   if ($hashVerificationIndex -lt 0 -or $unblockIndex -le $hashVerificationIndex) {
     throw 'Runtime scripts are not unblocked only after staged byte-content verification.'
   }
+
+  $handoffInstallSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\install-after-codex-exits.ps1')
+  foreach ($requiredHandoffBehavior in @(
+    'Get-DreamSkinCodexProcesses',
+    'TimeoutSeconds',
+    'install-dream-skin.ps1',
+    'Get-DreamSkinRuntimeEnginePaths',
+    '& $engine.Start'
+  )) {
+    if (-not $handoffInstallSource.Contains($requiredHandoffBehavior)) {
+      throw "Install handoff is missing: $requiredHandoffBehavior"
+    }
+  }
   $trayGuardIndex = $installSource.IndexOf('if (Test-DreamSkinTrayActive)', [System.StringComparison]::Ordinal)
   $engineInstallIndex = $installSource.IndexOf('$engine = Install-DreamSkinRuntimeEngine', [System.StringComparison]::Ordinal)
   if ($trayGuardIndex -lt 0 -or $engineInstallIndex -le $trayGuardIndex) {
@@ -148,8 +162,15 @@ try {
     '$restoreScript = $engine.Restore',
     '$trayScript = $engine.Tray',
     '$shortcut.WorkingDirectory = $engine.Root',
+    '$shortcut.IconLocation = $shortcutIcon',
+    '-NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned',
     '$restore.WorkingDirectory = $engine.Root',
-    '$tray.WorkingDirectory = $engine.Root'
+    '$tray.WorkingDirectory = $engine.Root',
+    "Join-Path `$folder 'ChatGPT.lnk'",
+    "Join-Path `$startMenu 'ChatGPT Dream Skin - Restore.lnk'",
+    "Join-Path `$startMenu 'ChatGPT Dream Skin - Tray.lnk'",
+    'function Test-DreamSkinOwnedShortcut',
+    'Remove-DreamSkinOwnedShortcut -Path $legacyShortcut'
   )) {
     if (-not $installSource.Contains($requiredShortcutBinding)) {
       throw "Installer shortcut still depends on its source checkout: $requiredShortcutBinding"
@@ -158,6 +179,11 @@ try {
   if ([regex]::Matches($installSource, '-ExecutionPolicy RemoteSigned').Count -ne 4 -or
     $installSource.Contains('-ExecutionPolicy Bypass')) {
     throw 'Installer shortcuts or tray launch still bypass the PowerShell execution policy.'
+  }
+
+  if (-not $installSource.Contains('Refusing to replace a shortcut not owned by Dream Skin') -or
+    -not $installSource.Contains('A non-Dream-Skin ChatGPT shortcut already exists')) {
+    throw 'Installer can overwrite a desktop shortcut it does not own.'
   }
 
   Remove-Item -LiteralPath $runtimeSourceRoot -Recurse -Force
@@ -680,6 +706,64 @@ try {
   }
   $null = Use-DreamSkinSavedTheme -ThemeDirectory $savedTheme.Directory -StateRoot $themeStateRoot
 
+  $localLibrary = Join-Path $temporaryRoot 'local-theme-library'
+  $localThemeDirectory = Join-Path $localLibrary 'gojo-azure-domain'
+  New-Item -ItemType Directory -Path (Join-Path $localThemeDirectory 'backgrounds') -Force | Out-Null
+  Copy-Item -LiteralPath (Join-Path $Root 'assets\dream-reference.jpg') `
+    -Destination (Join-Path $localThemeDirectory 'backgrounds\hero.jpg')
+  $localThemeConfig = [ordered]@{
+    schemaVersion = 2
+    id = 'gojo-azure-domain'
+    name = '五条悟·苍蓝领域'
+    heroTitle = '我们该做什么？'
+    tagline = '整理灵感，开始今天的冒险'
+    image = 'backgrounds/hero.jpg'
+    appearance = 'auto'
+    art = [ordered]@{ focusX = 0.63; focusY = 0.46; safeArea = 'left'; taskMode = 'banner' }
+    layout = [ordered]@{ mode = 'hero'; homeHero = 'full'; taskHero = 'compact'; homeAction = 'focus-composer' }
+  }
+  Write-DreamSkinUtf8FileAtomically -Path (Join-Path $localThemeDirectory 'theme.json') `
+    -Content (($localThemeConfig | ConvertTo-Json -Depth 8) + "`r`n")
+  $configuredLibrary = Set-DreamSkinLocalThemeLibrary -LibraryRoot $localLibrary -StateRoot $themeStateRoot
+  $syncedThemes = @(Sync-DreamSkinLocalThemeLibrary -StateRoot $themeStateRoot)
+  $syncedTheme = Read-DreamSkinTheme -ThemeDirectory (Join-Path $themePaths.Saved 'gojo-azure-domain')
+  if ($configuredLibrary -cne [System.IO.Path]::GetFullPath($localLibrary) -or
+    $syncedThemes.Count -ne 1 -or
+    $syncedTheme.Theme.layout.mode -cne 'hero' -or
+    $syncedTheme.Theme.layout.taskHero -cne 'compact') {
+    throw 'Local theme library discovery or schema-2 hero synchronization failed.'
+  }
+
+  $deploymentPackage = Join-Path $temporaryRoot 'gojo-deployment.dreamskin.zip'
+  $projectPackage = Join-Path $temporaryRoot 'gojo-project.dreamskin.zip'
+  $null = Export-DreamSkinThemePackage -ThemeDirectory $localThemeDirectory -Mode Deployment `
+    -Destination $deploymentPackage
+  $null = Export-DreamSkinThemePackage -ThemeDirectory $localThemeDirectory -Mode Project `
+    -Destination $projectPackage
+  if (-not (Test-Path -LiteralPath $deploymentPackage -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $projectPackage -PathType Leaf)) {
+    throw 'Theme deployment or project package export failed.'
+  }
+
+  $deploymentState = Join-Path $temporaryRoot 'deployment-import-state'
+  $null = Initialize-DreamSkinThemeStore -SkillRoot $Root -StateRoot $deploymentState
+  $deploymentImport = Import-DreamSkinThemePackage -PackagePath $deploymentPackage -StateRoot $deploymentState
+  if ($deploymentImport.Theme.id -cne 'gojo-azure-domain' -or
+    $deploymentImport.Theme.layout.homeHero -cne 'full') {
+    throw 'Deployment theme package import lost hero metadata.'
+  }
+
+  $projectState = Join-Path $temporaryRoot 'project-import-state'
+  $projectLibrary = Join-Path $temporaryRoot 'project-import-library'
+  New-Item -ItemType Directory -Path $projectLibrary -Force | Out-Null
+  $null = Initialize-DreamSkinThemeStore -SkillRoot $Root -StateRoot $projectState
+  $null = Set-DreamSkinLocalThemeLibrary -LibraryRoot $projectLibrary -StateRoot $projectState
+  $projectImport = Import-DreamSkinThemePackage -PackagePath $projectPackage -StateRoot $projectState
+  if ($projectImport.Theme.id -cne 'gojo-azure-domain' -or
+    -not (Test-Path -LiteralPath (Join-Path $projectLibrary 'gojo-azure-domain\theme.json'))) {
+    throw 'Project theme package import did not restore the editable local theme.'
+  }
+
   $outsideTheme = Join-Path $temporaryRoot 'outside-theme'
   New-Item -ItemType Directory -Path $outsideTheme | Out-Null
   Copy-Item -LiteralPath (Join-Path $Root 'assets\dream-reference.jpg') `
@@ -751,12 +835,22 @@ try {
     'background-position: var(--dream-art-position)',
     '.dream-home-utility',
     ':has(.dream-home-utility) .composer-surface-chrome',
-    ':is(.dream-task-ambient, .dream-task-banner):has(main.main-surface:not(.dream-home-shell))'
+    ':is(.dream-task-ambient, .dream-task-banner):has(main.main-surface:not(.dream-home-shell))',
+    '.dream-theme-home-hero',
+    '.dream-theme-task-hero'
   )) {
     if (-not $css.Contains($requiredCss)) { throw "Windows immersive CSS is missing: $requiredCss" }
   }
   $traySource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\tray-dream-skin.ps1')
-  foreach ($requiredTrayAction in @('System.Windows.Forms.NotifyIcon', '暂停皮肤', '更换背景图', '已保存主题', '完全恢复 Codex')) {
+  foreach ($requiredTrayAction in @(
+    'System.Windows.Forms.NotifyIcon',
+    '暂停皮肤',
+    '更换背景图',
+    '本地主题',
+    '导入主题包',
+    '导出当前主题',
+    '完全恢复 Codex'
+  )) {
     if (-not $traySource.Contains($requiredTrayAction)) { throw "Tray action is missing: $requiredTrayAction" }
   }
   if (-not $traySource.Contains('$nextPaused') -or -not $traySource.Contains('[System.Windows.Forms.Application]::Exit()')) {
@@ -770,6 +864,26 @@ try {
     -not $traySource.Contains('Get-DreamSkinSavedThemes -StateRoot $StateRoot -SkipImageMetadata')) {
     throw 'Tray menu metadata enumeration still performs full image parsing on every open.'
   }
+  foreach ($requiredTrayRecovery in @(
+    'function Test-DreamSkinTraySessionActive',
+    'Get-DreamSkinVerifiedCdpIdentity -Port ([int]$State.port)',
+    'Get-DreamSkinProcessStartedAt -ProcessId ([int]$State.injectorPid)',
+    'elseif ($sessionActive)',
+    'function Invoke-DreamSkinTrayApply',
+    '$arguments += ''-RestartExisting'''
+  )) {
+    if (-not $traySource.Contains($requiredTrayRecovery)) {
+      throw "Tray session recovery is missing: $requiredTrayRecovery"
+    }
+  }
+  $trayApplyIndex = $traySource.IndexOf('function Invoke-DreamSkinTrayApply', [System.StringComparison]::Ordinal)
+  $trayConfirmIndex = $traySource.IndexOf('[System.Windows.Forms.MessageBox]::Show(', $trayApplyIndex,
+    [System.StringComparison]::Ordinal)
+  $trayUnpauseIndex = $traySource.IndexOf('Set-DreamSkinPaused -Paused $false', $trayApplyIndex,
+    [System.StringComparison]::Ordinal)
+  if ($trayConfirmIndex -lt $trayApplyIndex -or $trayUnpauseIndex -lt $trayConfirmIndex) {
+    throw 'Tray apply clears pause state before restart consent is granted.'
+  }
   $restoreSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\restore-dream-skin.ps1')
   if (-not $restoreSource.Contains('Stop-DreamSkinTrayProcess')) {
     throw 'Complete restore does not stop a separately launched tray process.'
@@ -779,6 +893,10 @@ try {
     throw 'Restore still executes the WindowsApps path instead of activating the registered package.'
   }
   $startSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\start-dream-skin.ps1')
+  if (-not $startSource.Contains("`$ProfilePath = Join-Path `$StateRoot 'profile'") -or
+    -not $startSource.Contains('Chromium 136+ ignores remote debugging')) {
+    throw 'Start does not use a non-default profile required by modern Chromium remote debugging.'
+  }
   if ($startSource.Contains('Start-Process -FilePath $codex.Executable') -or
     -not $startSource.Contains('Start-DreamSkinCodex -Codex $codex')) {
     throw 'Start still executes the WindowsApps path instead of activating the registered package.'
@@ -807,6 +925,20 @@ try {
     }
   }
   $injectorSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\injector.mjs')
+  $injectorVersionMatch = [regex]::Match(
+    $injectorSource,
+    'const SKIN_VERSION = "(?<version>\d+\.\d+\.\d+)";'
+  )
+  $rendererVersionMatch = [regex]::Match(
+    $rendererSource,
+    'const SKIN_VERSION = "(?<version>\d+\.\d+\.\d+)";'
+  )
+  if (-not $injectorVersionMatch.Success -or -not $rendererVersionMatch.Success -or
+    $injectorVersionMatch.Groups['version'].Value -cne $rendererVersionMatch.Groups['version'].Value -or
+    -not $rendererSource.Contains('version: SKIN_VERSION') -or
+    -not $rendererSource.Contains('return { installed: true, version: SKIN_VERSION')) {
+    throw 'Injector and renderer Dream Skin versions are inconsistent.'
+  }
   foreach ($requiredInjectorBehavior in @(
     'MAX_ART_BYTES', 'createHash', 'readImageMetadata', '50MP safety limit', 'STRONG_THEME_AUDIT_MS',
     'Page.addScriptToEvaluateOnNewDocument', 'Page.removeScriptToEvaluateOnNewDocument', 'earlyPayloadFor'
@@ -854,6 +986,18 @@ try {
   $managedPayloadTest = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
     (Join-Path $Root 'scripts\injector.mjs'), '--check-payload', '--theme-dir', $themePaths.Active)
   if ($managedPayloadTest.ExitCode -ne 0) { throw 'Managed theme payload validation failed.' }
+  $heroPayloadTest = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
+    (Join-Path $Root 'scripts\injector.mjs'), '--check-payload', '--theme-dir', $localThemeDirectory)
+  if ($heroPayloadTest.ExitCode -ne 0) { throw 'Schema-2 hero theme payload validation failed.' }
+  $heroPayload = ($heroPayloadTest.Output -join "`n") | ConvertFrom-Json
+  if ($heroPayload.layout.mode -cne 'hero' -or
+    $heroPayload.layout.homeHero -cne 'full' -or
+    $heroPayload.layout.taskHero -cne 'compact' -or
+    $heroPayload.layout.homeAction -cne 'focus-composer' -or
+    $heroPayload.heroTitle -cne '我们该做什么？' -or
+    $heroPayload.tagline -cne '整理灵感，开始今天的冒险') {
+    throw 'Node injector dropped schema-2 hero layout or copy from the managed theme payload.'
+  }
   $oversizedPayloadTest = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
     (Join-Path $Root 'scripts\injector.mjs'), '--check-payload', '--theme-dir', $oversizedTheme)
   if ($oversizedPayloadTest.ExitCode -eq 0) { throw 'Node injector accepted an image over the 16 MB limit.' }

@@ -21,6 +21,10 @@ try {
   $currentCodex = Get-DreamSkinCodexInstall
   $codex = $currentCodex
   $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  if (-not $ProfilePath) {
+    # Chromium 136+ ignores remote debugging for the application's default profile.
+    $ProfilePath = Join-Path $StateRoot 'profile'
+  }
   $themePaths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $themePaths.Root -Root $themePaths.Root
   $StatePath = Join-Path $StateRoot 'state.json'

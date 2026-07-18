@@ -22,11 +22,13 @@ Open PowerShell in the repository's `windows` directory and run:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-skin.ps1
 ```
 
-The installer validates the official Codex Store package and Node.js, saves a recoverable appearance baseline, and initializes the local theme store. By default it also creates these shortcuts:
+The installer validates the official ChatGPT Store package and Node.js, saves a recoverable appearance baseline, and initializes the local theme store. By default it also creates these shortcuts:
 
-- `Codex Dream Skin`: launch or reapply the skin.
-- `Codex Dream Skin - Tray`: open the system tray theme controls.
-- `Codex Dream Skin - Restore`: restore the stock appearance and close the saved CDP session.
+- `ChatGPT` on the desktop and Start menu: use the official icon to launch or reapply the skin in one step.
+- `ChatGPT Dream Skin - Tray` in the Start menu: open the system tray theme controls.
+- `ChatGPT Dream Skin - Restore` in the Start menu: restore the stock appearance and close the saved CDP session.
+
+Legacy desktop shortcuts named `Codex Dream Skin*` are removed only after the installer confirms that it owns them. The installer will not overwrite an unrelated `ChatGPT.lnk`.
 
 `Bypass` in the install command applies only to that user-initiated installer process. The installer verifies the runtime copy with SHA-256, then clears download-zone markers only from managed PowerShell copies under `%LOCALAPPDATA%\CodexDreamSkin\engine`. Daily shortcuts use `RemoteSigned` and do not override system or enterprise Group Policy.
 
@@ -40,9 +42,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-
 
 Exit the Dream Skin tray and close Codex, update the checkout (`git pull`, or download the latest source again), then rerun the install command above. The installer atomically replaces the managed runtime and rebuilds its shortcuts without deleting the active theme, saved themes, or imported images.
 
+### Installing while this Codex task is open
+
+Do not close the task and then try to send a confirmation message. Instead, open a separate PowerShell window, start this handoff command, return to Codex, and close its windows normally. The separate PowerShell window waits up to 15 minutes, installs after Codex exits, and reopens Codex with Dream Skin enabled.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-after-codex-exits.ps1
+```
+
+When Codex reopens, return to this task from the sidebar to continue checking the result. The helper never force-closes Codex; it only starts installation after you close it yourself.
+
 ## Launch and verify
 
-The `Codex Dream Skin` shortcut is the recommended launcher. It asks for confirmation before restarting an open Codex window.
+Use the desktop `ChatGPT` shortcut as the normal launcher. It carries the official ChatGPT icon but runs the Dream Skin launcher first, and asks for confirmation before restarting an already-open plain ChatGPT session.
+
+Dream Skin uses `%LOCALAPPDATA%\CodexDreamSkin\profile` as an isolated cache directory. Modern Chromium requires a non-default user-data directory before it will enable local remote debugging. This does not modify the official Codex installation. Codex may ask you to confirm sign-in the first time this isolated profile opens.
 
 Command-line launch:
 
@@ -69,7 +83,7 @@ Next, use the generated screenshot to check horizontal overflow and text contras
 
 ## Change and save themes
 
-Open `Codex Dream Skin - Tray` to:
+Open `ChatGPT Dream Skin - Tray` to:
 
 - Import a PNG, JPEG, or WebP background.
 - Save the active theme and switch through saved themes.
@@ -77,6 +91,17 @@ Open `Codex Dream Skin - Tray` to:
 - Reapply the theme or fully restore Codex.
 
 Import a UI-free wallpaper rather than a preview containing a window, sidebar, composer, text, or buttons. Images may be at most 16 MB, 16384 pixels on either side, and 50 million total pixels.
+
+### Private theme library and a second computer
+
+Keep editable, private theme projects in the repository's `local-themes` folder. This folder is intentionally excluded from Git, so your source photos, generated art, previews, and notes stay on your own computers.
+
+The installer automatically syncs each valid local theme into Dream Skin's runtime store. In the tray menu, use **Local themes** to refresh the library, choose a theme, or export the active theme:
+
+- **Deployment package**: only the artwork and metadata needed to use the theme on another computer.
+- **Full project package**: includes the editable project files, such as source photos, previews, and notes.
+
+On the second computer, install Dream Skin first, then use **Import theme package** from the tray menu. A full project package is restored to that computer's local theme library and is synced automatically. Keep these packages private when they contain personal photos or character-related materials.
 
 ## Restore and remove shortcuts
 
@@ -103,6 +128,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\restore-dream-
 | Dream Skin state root | `%LOCALAPPDATA%\CodexDreamSkin` |
 | Active theme | `%LOCALAPPDATA%\CodexDreamSkin\active-theme` |
 | Saved themes | `%LOCALAPPDATA%\CodexDreamSkin\themes` |
+| Local theme library setting | `%LOCALAPPDATA%\CodexDreamSkin\local-theme-library.txt` |
+| Editable private themes | `<repository>\local-themes` (not committed to Git) |
 | Imported image archive | `%LOCALAPPDATA%\CodexDreamSkin\images` |
 | Session state | `%LOCALAPPDATA%\CodexDreamSkin\state.json` |
 | Injector log | `%LOCALAPPDATA%\CodexDreamSkin\injector.log` |
@@ -142,7 +169,7 @@ When `-Port` is omitted, the launcher searches for a free port beginning at `933
 
 ### Verification cannot find a CDP endpoint
 
-Launch Codex through the `Codex Dream Skin` shortcut, then run verification. A normal Codex launch does not open the debug session used by Dream Skin.
+Launch the app through the desktop `ChatGPT` shortcut, then run verification. The plain Microsoft Store ChatGPT launcher does not open the debug session used by Dream Skin.
 
 ### The skin stops working after a Codex update
 

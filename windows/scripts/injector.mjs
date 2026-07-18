@@ -7,7 +7,7 @@ import { readImageMetadata } from "./image-metadata.mjs";
 const scriptPath = fileURLToPath(import.meta.url);
 const here = path.dirname(scriptPath);
 const root = path.resolve(here, "..");
-const SKIN_VERSION = "1.2.0";
+const SKIN_VERSION = "1.3.0";
 const MAX_ART_BYTES = 16 * 1024 * 1024;
 const STRONG_THEME_AUDIT_MS = 30000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
@@ -286,6 +286,11 @@ const THEME_CHOICES = {
   appearance: new Set(["auto", "light", "dark"]),
   safeArea: new Set(["auto", "left", "right", "center", "none"]),
   taskMode: new Set(["auto", "ambient", "banner", "off"]),
+  layoutMode: new Set(["hero"]),
+  homeHero: new Set(["full"]),
+  taskHero: new Set(["compact"]),
+  homeAction: new Set(["focus-composer"]),
+  stickerDensity: new Set(["balanced"]),
 };
 
 function normalizedUnit(value, name) {
@@ -338,9 +343,18 @@ async function loadTheme(themeDir) {
   const art = raw.art && typeof raw.art === "object" && !Array.isArray(raw.art) ? raw.art : {};
   const palette = raw.palette && typeof raw.palette === "object" && !Array.isArray(raw.palette)
     ? raw.palette : {};
+  const layout = raw.layout && typeof raw.layout === "object" && !Array.isArray(raw.layout)
+    ? raw.layout : {};
   const theme = {
     id: normalizedText(raw.id, "id", "custom", 80),
     name: normalizedText(raw.name, "name", "Codex Dream Skin", 120),
+    brandSubtitle: normalizedText(raw.brandSubtitle, "brandSubtitle", "CODEX DREAM SKIN", 48),
+    heroTitle: normalizedText(raw.heroTitle, "heroTitle", "我们该做什么？", 48),
+    tagline: normalizedText(raw.tagline, "tagline", "整理灵感，开始今天的冒险", 80),
+    projectPrefix: normalizedText(raw.projectPrefix, "projectPrefix", "当前项目 · ", 32),
+    projectLabel: normalizedText(raw.projectLabel, "projectLabel", "当前项目", 32),
+    statusText: normalizedText(raw.statusText, "statusText", "", 64),
+    quote: normalizedText(raw.quote, "quote", "", 96),
     image,
     appearance: normalizedChoice(raw.appearance, "appearance", THEME_CHOICES.appearance, "auto"),
     art: {
@@ -348,6 +362,18 @@ async function loadTheme(themeDir) {
       focusY: normalizedUnit(art.focusY, "art.focusY"),
       safeArea: normalizedChoice(art.safeArea, "art.safeArea", THEME_CHOICES.safeArea, "auto"),
       taskMode: normalizedChoice(art.taskMode, "art.taskMode", THEME_CHOICES.taskMode, "auto"),
+    },
+    layout: {
+      mode: normalizedChoice(layout.mode, "layout.mode", THEME_CHOICES.layoutMode, null),
+      homeHero: normalizedChoice(layout.homeHero, "layout.homeHero", THEME_CHOICES.homeHero, null),
+      taskHero: normalizedChoice(layout.taskHero, "layout.taskHero", THEME_CHOICES.taskHero, null),
+      homeAction: normalizedChoice(layout.homeAction, "layout.homeAction", THEME_CHOICES.homeAction, null),
+      stickerDensity: normalizedChoice(
+        layout.stickerDensity,
+        "layout.stickerDensity",
+        THEME_CHOICES.stickerDensity,
+        null,
+      ),
     },
     palette: {},
   };
@@ -992,6 +1018,11 @@ if (path.resolve(process.argv[1] || "") === path.resolve(scriptPath)) {
       themeId: loaded.theme.id,
       appearance: loaded.theme.appearance,
       art: loaded.theme.art,
+      layout: loaded.theme.layout,
+      heroTitle: loaded.theme.heroTitle,
+      tagline: loaded.theme.tagline,
+      brandSubtitle: loaded.theme.brandSubtitle,
+      quote: loaded.theme.quote,
       artMetadata: loaded.theme.artMetadata ?? null,
     }));
   } else if (options.mode === "watch") await runWatch(options);

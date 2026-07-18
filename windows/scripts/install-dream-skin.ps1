@@ -7,6 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PortExplicit = $PSBoundParameters.ContainsKey('Port')
 $SkillRoot = Split-Path -Parent $PSScriptRoot
+$LocalThemeLibrary = Join-Path (Split-Path -Parent $SkillRoot) 'local-themes'
 . (Join-Path $PSScriptRoot 'common-windows.ps1')
 . (Join-Path $PSScriptRoot 'theme-windows.ps1')
 
@@ -26,6 +27,7 @@ try {
 
   $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
   $themePaths = Get-DreamSkinThemePaths -StateRoot $StateRoot
+  $hadActiveTheme = Test-Path -LiteralPath (Join-Path $themePaths.Active 'theme.json') -PathType Leaf
   Ensure-DreamSkinManagedDirectory -Path $themePaths.Root -Root $themePaths.Root
   $StatePath = Join-Path $StateRoot 'state.json'
   $existingState = Read-DreamSkinState -Path $StatePath
@@ -40,6 +42,13 @@ try {
   }
   $engine = Install-DreamSkinRuntimeEngine -SkillRoot $SkillRoot -StateRoot $StateRoot
   $null = Initialize-DreamSkinThemeStore -SkillRoot $engine.Root -StateRoot $StateRoot
+  if (Test-Path -LiteralPath $LocalThemeLibrary -PathType Container) {
+    $null = Set-DreamSkinLocalThemeLibrary -LibraryRoot $LocalThemeLibrary -StateRoot $StateRoot
+    $syncedLocalThemes = @(Sync-DreamSkinLocalThemeLibrary -LibraryRoot $LocalThemeLibrary -StateRoot $StateRoot)
+    if (-not $hadActiveTheme -and $syncedLocalThemes.Count -eq 1) {
+      $null = Use-DreamSkinSavedTheme -ThemeDirectory $syncedLocalThemes[0].Directory -StateRoot $StateRoot
+    }
+  }
   $ConfigPath = Join-Path $HOME '.codex\config.toml'
   $BackupPath = Join-Path $StateRoot 'config.before-dream-skin.toml'
   Install-DreamSkinBaseTheme -ConfigPath $ConfigPath -BackupPath $BackupPath
@@ -49,34 +58,74 @@ try {
     $desktop = [Environment]::GetFolderPath('Desktop')
     $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
     $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
+    $shortcutIcon = "$($registeredInstalls[0].Executable),0"
     $startScript = $engine.Start
     $restoreScript = $engine.Restore
     $trayScript = $engine.Tray
     $portArgument = if ($PortExplicit) { " -Port $Port" } else { '' }
 
+    function Test-DreamSkinOwnedShortcut {
+      param([Parameter(Mandatory = $true)][string]$Path)
+      if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+      $candidate = $shell.CreateShortcut($Path)
+      if (-not (Test-DreamSkinPathEqual -Left $candidate.TargetPath -Right $powershell)) { return $false }
+      foreach ($managedScript in @($startScript, $restoreScript, $trayScript)) {
+        if (Test-DreamSkinCommandLineToken -CommandLine $candidate.Arguments -Token $managedScript) {
+          return $true
+        }
+      }
+      return $false
+    }
+
+    function Remove-DreamSkinOwnedShortcut {
+      param([Parameter(Mandatory = $true)][string]$Path)
+      if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+      if (-not (Test-DreamSkinOwnedShortcut -Path $Path)) {
+        throw "Refusing to replace a shortcut not owned by Dream Skin: $Path"
+      }
+      Remove-Item -LiteralPath $Path -Force
+    }
+
     foreach ($folder in @($desktop, $startMenu)) {
-      $shortcut = $shell.CreateShortcut((Join-Path $folder 'Codex Dream Skin.lnk'))
+      $shortcutPath = Join-Path $folder 'ChatGPT.lnk'
+      if ((Test-Path -LiteralPath $shortcutPath -PathType Leaf) -and
+        -not (Test-DreamSkinOwnedShortcut -Path $shortcutPath)) {
+        throw "A non-Dream-Skin ChatGPT shortcut already exists: $shortcutPath"
+      }
+      $shortcut = $shell.CreateShortcut($shortcutPath)
       $shortcut.TargetPath = $powershell
-      $shortcut.Arguments = "-NoProfile -ExecutionPolicy RemoteSigned -File `"$startScript`"$portArgument -PromptRestart"
+      $shortcut.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$startScript`"$portArgument -PromptRestart"
       $shortcut.WorkingDirectory = $engine.Root
-      $shortcut.Description = 'Launch the official Codex app with Codex Dream Skin'
+      $shortcut.IconLocation = $shortcutIcon
+      $shortcut.Description = 'Launch the official ChatGPT app with Dream Skin'
       $shortcut.Save()
     }
 
-    $restore = $shell.CreateShortcut((Join-Path $desktop 'Codex Dream Skin - Restore.lnk'))
+    $restore = $shell.CreateShortcut((Join-Path $startMenu 'ChatGPT Dream Skin - Restore.lnk'))
     $restore.TargetPath = $powershell
     $restore.Arguments = "-NoProfile -ExecutionPolicy RemoteSigned -File `"$restoreScript`"$portArgument -RestoreBaseTheme -PromptRestart"
     $restore.WorkingDirectory = $engine.Root
-    $restore.Description = 'Restore the official Codex appearance and close the CDP session'
+    $restore.IconLocation = $shortcutIcon
+    $restore.Description = 'Restore the official ChatGPT appearance and close the CDP session'
     $restore.Save()
 
-    foreach ($folder in @($desktop, $startMenu)) {
-      $tray = $shell.CreateShortcut((Join-Path $folder 'Codex Dream Skin - Tray.lnk'))
-      $tray.TargetPath = $powershell
-      $tray.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$trayScript`"$portArgument"
-      $tray.WorkingDirectory = $engine.Root
-      $tray.Description = 'Open Codex Dream Skin status and theme controls in the system tray'
-      $tray.Save()
+    $tray = $shell.CreateShortcut((Join-Path $startMenu 'ChatGPT Dream Skin - Tray.lnk'))
+    $tray.TargetPath = $powershell
+    $tray.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$trayScript`"$portArgument"
+    $tray.WorkingDirectory = $engine.Root
+    $tray.IconLocation = $shortcutIcon
+    $tray.Description = 'Open ChatGPT Dream Skin status and theme controls in the system tray'
+    $tray.Save()
+
+    foreach ($legacyShortcut in @(
+      (Join-Path $desktop 'Codex Dream Skin.lnk'),
+      (Join-Path $desktop 'Codex Dream Skin - Restore.lnk'),
+      (Join-Path $desktop 'Codex Dream Skin - Tray.lnk'),
+      (Join-Path $startMenu 'Codex Dream Skin.lnk'),
+      (Join-Path $startMenu 'Codex Dream Skin - Restore.lnk'),
+      (Join-Path $startMenu 'Codex Dream Skin - Tray.lnk')
+    )) {
+      Remove-DreamSkinOwnedShortcut -Path $legacyShortcut
     }
     Start-Process -FilePath $powershell -ArgumentList `
       "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$trayScript`"$portArgument" `
@@ -86,7 +135,7 @@ try {
   if ($NoShortcuts) {
     Write-Host "Codex Dream Skin base theme installed at $($engine.Root). Run $($engine.Start) to launch it."
   } else {
-    Write-Host 'Codex Dream Skin installed. The launch shortcut asks before restarting an open Codex window.'
+    Write-Host 'Codex Dream Skin installed. Use the ChatGPT shortcut; it asks before restarting an open ChatGPT window.'
   }
 } finally {
   Exit-DreamSkinOperationLock -Mutex $operationLock

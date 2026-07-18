@@ -192,6 +192,117 @@ html.codex-dream-skin .dream-task [data-message-author-role] {
   color: var(--dream-text);
 }
 
+html.codex-dream-skin.dream-layout-hero .dream-task::before {
+  display: none;
+}
+
+html.codex-dream-skin.dream-layout-hero .dream-task:has(> .thread-scroll-container) {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+html.codex-dream-skin.dream-layout-hero
+  .dream-task:has(> .thread-scroll-container) > .thread-scroll-container {
+  height: calc(100% - clamp(118px, 14cqw, 190px) - 32px) !important;
+  min-height: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+html.codex-dream-skin .dream-theme-task-hero {
+  box-sizing: border-box;
+  width: calc(100% - 40px);
+  max-width: 1320px;
+  height: clamp(118px, 14cqw, 190px);
+  min-height: 118px;
+  flex: 0 0 auto;
+  margin: 18px auto 14px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--dream-accent) 38%, var(--dream-line));
+  border-radius: 18px;
+  background-color: #06183d;
+  background-image: var(--dream-art);
+  background-repeat: no-repeat;
+  background-position: var(--dream-art-position);
+  background-size: cover;
+  box-shadow: 0 12px 34px color-mix(in oklab, var(--dream-accent) 16%, transparent);
+  pointer-events: none;
+}
+
+html.codex-dream-skin.dream-theme-dark .dream-theme-task-hero {
+  border-color: color-mix(in oklab, var(--dream-accent) 52%, transparent);
+  box-shadow: 0 14px 38px rgb(0 0 0 / .34);
+}
+
+html.codex-dream-skin .dream-theme-task-copy {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(38%, 460px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(18px, 2.2cqw, 30px);
+  color: white;
+  text-align: left;
+  text-shadow: 0 2px 14px rgb(0 18 62 / .72);
+}
+
+html.codex-dream-skin .dream-theme-task-copy h2 {
+  margin: 0;
+  color: white;
+  font-size: clamp(20px, 2.1cqw, 31px);
+  font-weight: 760;
+  line-height: 1.12;
+  letter-spacing: -.025em;
+}
+
+html.codex-dream-skin .dream-theme-task-copy p {
+  margin: 6px 0 0;
+  color: rgb(238 247 255 / .94);
+  font-size: clamp(12px, 1.05cqw, 16px);
+  font-weight: 520;
+}
+
+html.codex-dream-skin .dream-theme-task-copy span {
+  margin-top: 8px;
+  color: rgb(181 220 255 / .92);
+  font-family: "Segoe Script", "Microsoft YaHei UI", sans-serif;
+  font-size: clamp(12px, 1.05cqw, 16px);
+  font-style: italic;
+}
+
+html.codex-dream-skin .dream-theme-task-vertical {
+  position: absolute;
+  z-index: 1;
+  inset: 0 12px 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: white;
+  text-shadow: 0 2px 12px rgb(0 18 62 / .74);
+}
+
+html.codex-dream-skin .dream-theme-task-vertical strong {
+  font-size: clamp(16px, 1.45cqw, 23px);
+  line-height: 1;
+  letter-spacing: .1em;
+  writing-mode: vertical-rl;
+}
+
+html.codex-dream-skin .dream-theme-task-vertical em {
+  color: rgb(238 247 255 / .92);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: .06em;
+  writing-mode: vertical-rl;
+}
+
 /* The home route keeps the source image expressive, with a semantic safe-area
    wash selected from image focus metadata. */
 html.codex-dream-skin .dream-home {
@@ -254,6 +365,141 @@ html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:firs
 
 html.codex-dream-skin.dream-safe-none .dream-home > div:first-child > div:first-child > div:first-child::before {
   background: transparent;
+}
+
+html.codex-dream-skin.dream-layout-hero
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html.codex-dream-skin .dream-theme-home-hero {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  color: white;
+  pointer-events: none;
+}
+
+html.codex-dream-skin .dream-theme-home-copy {
+  box-sizing: border-box;
+  width: min(42%, 520px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(24px, 3cqw, 42px);
+  text-align: left;
+  text-shadow: 0 2px 18px rgb(0 18 62 / .68);
+  pointer-events: none;
+}
+
+html.codex-dream-skin .dream-theme-home-kicker {
+  margin-bottom: 12px;
+  padding: 5px 11px;
+  border: 1px solid rgb(255 255 255 / .28);
+  border-radius: 7px;
+  background: rgb(18 104 239 / .78);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+html.codex-dream-skin .dream-theme-home-copy h1 {
+  margin: 0;
+  color: white;
+  font-size: clamp(30px, 3.2cqw, 50px);
+  font-weight: 760;
+  line-height: 1.12;
+  letter-spacing: -.03em;
+}
+
+html.codex-dream-skin .dream-theme-home-copy p {
+  margin: 10px 0 0;
+  color: rgb(238 247 255 / .94);
+  font-size: clamp(15px, 1.45cqw, 22px);
+  font-weight: 520;
+  line-height: 1.45;
+}
+
+html.codex-dream-skin .dream-theme-home-signature {
+  margin-top: 14px;
+  color: rgb(181 220 255 / .9);
+  font-family: "Segoe Script", "Microsoft YaHei UI", sans-serif;
+  font-size: clamp(15px, 1.5cqw, 22px);
+  font-style: italic;
+  letter-spacing: .06em;
+}
+
+html.codex-dream-skin .dream-theme-home-copy button {
+  min-width: 132px;
+  margin-top: 18px;
+  padding: 10px 20px;
+  border: 1px solid rgb(255 255 255 / .72);
+  border-radius: 999px;
+  color: #0b4fb9;
+  background: rgb(255 255 255 / .96);
+  box-shadow: 0 8px 24px rgb(0 32 96 / .28);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+html.codex-dream-skin .dream-theme-home-copy button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 11px 30px rgb(0 32 96 / .36);
+}
+
+html.codex-dream-skin .dream-theme-home-copy button:focus-visible {
+  outline: 3px solid rgb(126 202 255 / .9);
+  outline-offset: 3px;
+}
+
+html.codex-dream-skin .dream-theme-home-vertical {
+  box-sizing: border-box;
+  width: 116px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+  text-shadow: 0 2px 14px rgb(0 18 62 / .74);
+}
+
+html.codex-dream-skin .dream-theme-home-vertical strong {
+  font-family: "Microsoft YaHei UI", sans-serif;
+  font-size: clamp(22px, 2.2cqw, 34px);
+  font-weight: 700;
+  line-height: 1.05;
+  writing-mode: vertical-rl;
+  letter-spacing: .12em;
+}
+
+html.codex-dream-skin .dream-theme-home-vertical span {
+  max-height: 132px;
+  overflow: hidden;
+  color: rgb(232 245 255 / .9);
+  font-size: 11px;
+  line-height: 1.5;
+  writing-mode: vertical-rl;
+}
+
+html.codex-dream-skin .dream-theme-home-vertical em {
+  max-height: 150px;
+  overflow: hidden;
+  color: rgb(238 247 255 / .94);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.1;
+  letter-spacing: .08em;
+  writing-mode: vertical-rl;
 }
 
 .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
@@ -565,6 +811,168 @@ html.codex-dream-skin.dream-art-wide main.main-surface
   background: transparent !important;
 }
 
+html.codex-dream-skin.dream-layout-hero.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child {
+  overflow: hidden !important;
+  border: 1px solid color-mix(in oklab, var(--dream-accent) 38%, var(--dream-line)) !important;
+  border-radius: 20px !important;
+  background-color: #06183d !important;
+  background-image: var(--dream-art) !important;
+  background-repeat: no-repeat !important;
+  background-position: var(--dream-art-position) !important;
+  background-size: cover !important;
+  box-shadow: 0 14px 38px color-mix(in oklab, var(--dream-accent) 18%, transparent) !important;
+}
+
+html.codex-dream-skin.dream-layout-hero.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child::before {
+  content: "" !important;
+  background: linear-gradient(90deg, rgb(2 16 51 / .78) 0 30%, transparent 64%) !important;
+}
+
+/* Schema-2 hero themes use the artwork only in their dedicated banners. Keep
+   the current ChatGPT shell readable instead of inheriting the legacy
+   full-window immersive background used by adaptive themes. */
+html.codex-dream-skin.dream-layout-hero body {
+  background: var(--dream-canvas) !important;
+}
+
+html.codex-dream-skin.dream-art-wide.dream-layout-hero:has(main.main-surface.dream-home-shell) body,
+html.codex-dream-skin.dream-art-wide.dream-layout-hero.dream-task-banner:has(main.main-surface:not(.dream-home-shell)) body {
+  background-color: var(--dream-canvas) !important;
+  background-image: none !important;
+}
+
+html.codex-dream-skin.dream-layout-hero aside.app-shell-left-panel {
+  background: var(--dream-sidebar) !important;
+  border-right: 1px solid var(--dream-line-soft) !important;
+  box-shadow: inset -1px 0 var(--dream-line-soft) !important;
+}
+
+html.codex-dream-skin.dream-art-wide.dream-layout-hero:has(main.main-surface.dream-home-shell)
+  aside.app-shell-left-panel,
+html.codex-dream-skin.dream-art-wide.dream-layout-hero.dream-task-banner:has(main.main-surface:not(.dream-home-shell))
+  aside.app-shell-left-panel {
+  background: var(--dream-sidebar) !important;
+  border-right: 1px solid var(--dream-line-soft) !important;
+  box-shadow: inset -1px 0 var(--dream-line-soft) !important;
+}
+
+html.codex-dream-skin.dream-layout-hero main.main-surface,
+html.codex-dream-skin.dream-layout-hero main.main-surface.dream-home-shell,
+html.codex-dream-skin.dream-layout-hero.dream-task-banner main.main-surface:not(.dream-home-shell),
+html.codex-dream-skin.dream-layout-hero .dream-home,
+html.codex-dream-skin.dream-layout-hero .dream-task,
+html.codex-dream-skin.dream-layout-hero main.main-surface [role="main"] {
+  background: var(--dream-surface) !important;
+}
+
+html.codex-dream-skin.dream-layout-hero main.main-surface > header.app-header-tint {
+  color: var(--dream-text) !important;
+  background: color-mix(in oklab, var(--dream-surface) 94%, transparent) !important;
+  border-bottom: 1px solid var(--dream-line-soft) !important;
+  text-shadow: none !important;
+  backdrop-filter: blur(12px) saturate(1.05) !important;
+}
+
+html.codex-dream-skin.dream-art-wide.dream-layout-hero main.main-surface > header.app-header-tint {
+  color: var(--dream-text) !important;
+  background: color-mix(in oklab, var(--dream-surface) 94%, transparent) !important;
+  border-bottom: 1px solid var(--dream-line-soft) !important;
+  text-shadow: none !important;
+  backdrop-filter: blur(12px) saturate(1.05) !important;
+}
+
+html.codex-dream-skin.dream-layout-hero main.main-surface > header.app-header-tint svg {
+  filter: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide.dream-layout-hero main.main-surface > header.app-header-tint svg {
+  filter: none !important;
+}
+
+html.codex-dream-skin.dream-layout-hero .composer-surface-chrome {
+  color: var(--dream-text) !important;
+  background: var(--dream-surface-raised) !important;
+  border: 1px solid var(--dream-line) !important;
+  box-shadow: 0 12px 34px color-mix(in oklab, var(--dream-accent) 10%, transparent) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero main.main-surface
+  [class~="text-token-text-primary"] {
+  color: var(--dream-text) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero main.main-surface
+  :is([class~="text-token-text-secondary"], [class~="text-token-text-tertiary"]) {
+  color: var(--dream-text-muted) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero main.main-surface,
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero aside.app-shell-left-panel {
+  --vscode-foreground: var(--dream-text);
+  --vscode-descriptionForeground: var(--dream-text-muted);
+  --vscode-editor-foreground: var(--dream-text);
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero .dream-task
+  :is([class*="_markdownContent_"], [class*="_markdownText_"]) {
+  color: var(--dream-text) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero main.main-surface
+  [class~="bg-token-dropdown-background"] {
+  background-color: var(--dream-surface-raised) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero .composer-surface-chrome
+  :is(.ProseMirror, textarea, input) {
+  color: var(--dream-text) !important;
+  caret-color: var(--dream-accent) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero .composer-surface-chrome
+  :is(.ProseMirror, textarea, input)::placeholder {
+  color: var(--dream-text-muted) !important;
+  opacity: 1 !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero .composer-surface-chrome
+  :is(.ProseMirror, [contenteditable="true"])[data-placeholder]::before {
+  color: var(--dream-text-muted) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark.dream-layout-hero .composer-surface-chrome [data-placeholder] {
+  color: var(--dream-text-muted) !important;
+}
+
+/* ChatGPT 2026 uses a two-row grid for the Work landing page. Let the hero
+   define the first row and keep the native composer and suggestion cards in a
+   separate second row with a clear gap. */
+html.codex-dream-skin.dream-layout-hero
+  .dream-home[class*="container-name:home-main-content"] > div:first-child {
+  grid-template-rows: auto auto !important;
+  align-content: start !important;
+  row-gap: 18px !important;
+  padding-top: 42px !important;
+}
+
+html.codex-dream-skin.dream-layout-hero
+  .dream-home[class*="container-name:home-main-content"] > div:first-child > div:first-child {
+  min-height: 0 !important;
+  height: auto !important;
+  flex: none !important;
+  padding-bottom: 0 !important;
+}
+
+html.codex-dream-skin.dream-layout-hero
+  .dream-home[class*="container-name:home-main-content"] > div:first-child > div:nth-child(2) {
+  min-height: 0 !important;
+  height: auto !important;
+  flex: none !important;
+  margin-top: 0 !important;
+}
+
 @media (max-width: 1120px) {
   html.codex-dream-skin .dream-home {
     --thread-content-max-width: min(940px, calc(100cqw - 36px)) !important;
@@ -572,6 +980,58 @@ html.codex-dream-skin.dream-art-wide main.main-surface
 
   .dream-home > div:first-child > div:first-child > div:first-child {
     width: calc(100% - 36px) !important;
+  }
+}
+
+@media (max-width: 1400px) {
+  html.codex-dream-skin.dream-layout-hero
+    .dream-home[class*="container-name:home-main-content"] > div:first-child {
+    padding-top: 58px !important;
+  }
+
+  html.codex-dream-skin.dream-layout-hero
+    .dream-home[class*="container-name:home-main-content"] > div:first-child > div:first-child {
+    padding-bottom: 16px !important;
+  }
+
+  html.codex-dream-skin.dream-layout-hero
+    .dream-home[class*="container-name:home-main-content"] > div:first-child > div:nth-child(2) {
+    margin-top: 18px !important;
+  }
+
+  html.codex-dream-skin.dream-layout-hero
+    .dream-home > div:first-child > div:first-child > div:first-child {
+    height: 200px !important;
+    min-height: 200px !important;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy {
+    width: 52%;
+    padding: 20px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy h1 {
+    font-size: 28px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy p {
+    margin-top: 7px;
+    font-size: 14px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-signature {
+    margin-top: 10px;
+    font-size: 15px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy button {
+    min-width: 112px;
+    margin-top: 12px;
+    padding: 8px 15px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-vertical {
+    display: none;
   }
 }
 
@@ -603,6 +1063,32 @@ html.codex-dream-skin.dream-art-wide main.main-surface
     font-size: 22px !important;
   }
 
+  html.codex-dream-skin .dream-theme-home-copy {
+    width: 52%;
+    padding: 24px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy h1 {
+    font-size: 30px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy p {
+    font-size: 15px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-vertical {
+    width: 70px;
+    padding: 14px 10px;
+  }
+
+  html.codex-dream-skin .dream-theme-task-hero {
+    width: calc(100% - 28px);
+    height: 150px;
+    min-height: 150px;
+    margin-top: 12px;
+    border-radius: 15px;
+  }
+
   .dream-home .group\/home-suggestions button {
     min-height: 104px !important;
     padding: 12px 10px !important;
@@ -629,6 +1115,31 @@ html.codex-dream-skin.dream-art-wide main.main-surface
     width: min(88%, 440px) !important;
     align-items: center !important;
     text-align: center !important;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy {
+    width: 68%;
+    padding: 20px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-kicker,
+  html.codex-dream-skin .dream-theme-home-signature,
+  html.codex-dream-skin .dream-theme-home-vertical {
+    display: none;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy h1 {
+    font-size: 25px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy p {
+    font-size: 13px;
+  }
+
+  html.codex-dream-skin .dream-theme-home-copy button {
+    min-width: 112px;
+    margin-top: 12px;
+    padding: 8px 15px;
   }
 }
 

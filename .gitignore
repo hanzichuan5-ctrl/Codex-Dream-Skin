@@ -12,3 +12,7 @@ runtime/
 # local agent context
 AGENTS.md
 TASK_PROGRESS.md
+
+incoming-assets/
+local-themes/**
+!local-themes/README.md

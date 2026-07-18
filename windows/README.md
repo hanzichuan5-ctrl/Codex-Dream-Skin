@@ -1,4 +1,4 @@
-# Codex Dream Skin for Windows
+# Codex Dream Skin Windows 版
 
 <p align="center">
   <strong>中文</strong> · <a href="./README.en.md">English</a>
@@ -22,11 +22,13 @@ Codex Dream Skin 通过本机回环 CDP 给官方 Codex Windows 桌面应用加�
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-skin.ps1
 ```
 
-安装器会校验官方 Codex Store 包和 Node.js，保存可恢复的外观配置，并初始化本地主题仓库。默认还会创建这些快捷方式：
+安装器会校验官方 ChatGPT Store 包和 Node.js，保存可恢复的外观配置，并初始化本地主题仓库。默认还会创建这些快捷方式：
 
-- `Codex Dream Skin`：启动或重新应用皮肤。
-- `Codex Dream Skin - Tray`：打开系统托盘主题控制。
-- `Codex Dream Skin - Restore`：恢复官方外观并关闭已保存的 CDP 会话。
+- 桌面和开始菜单中的 `ChatGPT`：使用官方图标，一键启动或重新应用皮肤。
+- 开始菜单中的 `ChatGPT Dream Skin - Tray`：打开系统托盘主题控制。
+- 开始菜单中的 `ChatGPT Dream Skin - Restore`：恢复官方外观并关闭已保存的 CDP 会话。
+
+旧版桌面 `Codex Dream Skin*` 快捷方式会在确认属于本工具后删除。安装器不会覆盖其他来源的同名 `ChatGPT.lnk`。
 
 安装命令中的 `Bypass` 只作用于这一次由用户明确发起的安装进程。安装器会先校验运行时副本的 SHA-256，再仅对 `%LOCALAPPDATA%\CodexDreamSkin\engine` 中受管的 PowerShell 副本清除下载区标记。日常快捷方式使用 `RemoteSigned`，不会绕过系统或企业组策略。
 
@@ -40,9 +42,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-
 
 先退出 Dream Skin 托盘并关闭 Codex，再更新仓库（`git pull`，或重新下载最新源码），然后重新运行上面的安装命令。安装器会原子替换受管运行时并重建快捷方式；当前主题、已保存主题和导入图片不会被删除。
 
+### 正在用 Codex 时如何安装
+
+不需要关闭当前任务后再回来回复。请先新开一个普通 PowerShell 窗口，运行下面这条“接力安装”命令；然后回到 Codex，正常关闭它的窗口即可。外部 PowerShell 会最多等待 15 分钟，等 Codex 完全退出后再安装并自动重新打开 Codex。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-after-codex-exits.ps1
+```
+
+重新打开 Codex 后，从侧栏回到这个任务就能继续查看效果。接力安装器不会强制关闭 Codex，只会在你自行关闭后开始安装。
+
 ## 启动与验证
 
-推荐从 `Codex Dream Skin` 快捷方式启动。它发现 Codex 已经运行时会先询问是否重启。
+推荐直接从桌面的 `ChatGPT` 快捷方式启动。它使用官方 ChatGPT 图标，但实际会先运行 Dream Skin 启动器；发现普通 ChatGPT 已经运行时会先询问是否重启。
+
+Dream Skin 会使用 `%LOCALAPPDATA%\CodexDreamSkin\profile` 作为独立缓存目录。这是 Chromium 136 之后启用本机调试所必需的安全边界；它不会修改官方 Codex 安装目录。首次进入该独立配置时，Codex 可能要求重新确认登录。
 
 命令行启动：
 
@@ -69,14 +83,37 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-dream-s
 
 ## 更换和保存主题
 
-打开 `Codex Dream Skin - Tray` 后可以：
+打开 `ChatGPT Dream Skin - Tray` 后可以：
 
 - 更换 PNG、JPEG 或 WebP 背景图。
-- 保存当前主题并从「已保存主题」切换。
+- 保存当前主题并从「本地主题」切换。
 - 暂停或继续显示皮肤。
 - 重新应用主题，或完整恢复 Codex。
 
 导入图片必须是纯背景，不要使用包含窗口、侧栏、输入框、文字或按钮的效果截图。图片上限为 16 MB；宽或高不能超过 16384 像素，总像素不能超过 5000 万。
+
+## 私人主题库与跨电脑使用
+
+如果想长期维护多套个人皮肤，请把每套主题放在仓库根目录的 `local-themes/<主题 ID>/`。这个目录默认不提交到 Git，适合存放自己拍摄的照片、概念稿、预览图和运行素材。安装器会自动同步主题，托盘中的「本地主题」可直接切换；修改素材后选择「刷新本地主题库」即可更新。
+
+每套主题通常包含：
+
+```text
+local-themes/<theme-id>/
+├── theme.json
+├── backgrounds/    # 无 UI 的运行时背景或人物横幅
+├── decorations/    # 可选装饰素材
+├── previews/       # 效果预览
+├── sources/        # 原始照片和概念稿
+└── NOTES.md        # 私人用途和维护说明
+```
+
+托盘的「导出当前主题」提供两种包：
+
+- **部署包**：仅包含运行必需的图片和配置，适合在另一台电脑直接导入使用。
+- **完整工程包**：包含原始素材、预览和说明，适合在笔记本与台式机之间迁移后继续编辑。
+
+另一台电脑先安装 Dream Skin，然后从托盘选择「导入主题包」。完整工程包会恢复到该电脑配置的本地主题库；同名主题会在确认后覆盖。
 
 ## 恢复与卸载快捷方式
 
@@ -104,6 +141,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\restore-dream-
 | 当前主题 | `%LOCALAPPDATA%\CodexDreamSkin\active-theme` |
 | 已保存主题 | `%LOCALAPPDATA%\CodexDreamSkin\themes` |
 | 导入图片归档 | `%LOCALAPPDATA%\CodexDreamSkin\images` |
+| 本地主题库路径记录 | `%LOCALAPPDATA%\CodexDreamSkin\local-theme-library.txt` |
 | 会话状态 | `%LOCALAPPDATA%\CodexDreamSkin\state.json` |
 | 注入器日志 | `%LOCALAPPDATA%\CodexDreamSkin\injector.log` |
 | 注入器错误日志 | `%LOCALAPPDATA%\CodexDreamSkin\injector-error.log` |
@@ -142,7 +180,7 @@ Get-AppxPackage -Name OpenAI.Codex
 
 ### 验证找不到 CDP 端点
 
-通过 `Codex Dream Skin` 快捷方式启动 Codex，再运行验证脚本。普通 Codex 启动方式不会打开 Dream Skin 所需的调试会话。
+通过桌面的 `ChatGPT` 快捷方式启动应用，再运行验证脚本。Microsoft Store 提供的普通 ChatGPT 启动方式不会打开 Dream Skin 所需的调试会话。
 
 ### Codex 更新后皮肤失效
 

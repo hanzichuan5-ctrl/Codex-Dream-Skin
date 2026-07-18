@@ -97,6 +97,7 @@ function Get-DreamSkinThemePaths {
     Active = Join-Path $fullRoot 'active-theme'
     Saved = Join-Path $fullRoot 'themes'
     Images = Join-Path $fullRoot 'images'
+    LocalLibraryFile = Join-Path $fullRoot 'local-theme-library.txt'
     PauseFile = Join-Path $fullRoot 'paused'
     State = Join-Path $fullRoot 'state.json'
   }
@@ -236,6 +237,75 @@ function Initialize-DreamSkinThemeStore {
   }
   $null = Read-DreamSkinTheme -ThemeDirectory $paths.Active
   return $paths
+}
+
+function Set-DreamSkinLocalThemeLibrary {
+  param(
+    [Parameter(Mandatory = $true)][string]$LibraryRoot,
+    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+  )
+  $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
+  Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
+  $fullLibrary = [System.IO.Path]::GetFullPath($LibraryRoot)
+  if (-not (Test-Path -LiteralPath $fullLibrary -PathType Container)) {
+    throw "Local theme library does not exist: $fullLibrary"
+  }
+  Assert-DreamSkinNoReparseComponents -Path $fullLibrary
+  Assert-DreamSkinNoReparseComponents -Path $paths.LocalLibraryFile
+  Write-DreamSkinUtf8FileAtomically -Path $paths.LocalLibraryFile -Content ($fullLibrary + "`r`n")
+  return $fullLibrary
+}
+
+function Get-DreamSkinLocalThemeLibrary {
+  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
+  if (-not (Test-Path -LiteralPath $paths.LocalLibraryFile -PathType Leaf)) { return $null }
+  Assert-DreamSkinNoReparseComponents -Path $paths.LocalLibraryFile
+  $candidate = (Read-DreamSkinUtf8File -Path $paths.LocalLibraryFile).Trim()
+  if (-not $candidate) { return $null }
+  $fullLibrary = [System.IO.Path]::GetFullPath($candidate)
+  if (-not (Test-Path -LiteralPath $fullLibrary -PathType Container)) { return $null }
+  Assert-DreamSkinNoReparseComponents -Path $fullLibrary
+  return $fullLibrary
+}
+
+function Sync-DreamSkinLocalThemeLibrary {
+  param(
+    [string]$LibraryRoot,
+    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+  )
+  $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
+  Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
+  Ensure-DreamSkinManagedDirectory -Path $paths.Saved -Root $paths.Root
+  if (-not $LibraryRoot) { $LibraryRoot = Get-DreamSkinLocalThemeLibrary -StateRoot $StateRoot }
+  if (-not $LibraryRoot) { return @() }
+  $fullLibrary = [System.IO.Path]::GetFullPath($LibraryRoot)
+  if (-not (Test-Path -LiteralPath $fullLibrary -PathType Container)) { return @() }
+  Assert-DreamSkinNoReparseComponents -Path $fullLibrary
+
+  $synced = @()
+  foreach ($directory in Get-ChildItem -LiteralPath $fullLibrary -Directory -ErrorAction SilentlyContinue) {
+    $themePath = Join-Path $directory.FullName 'theme.json'
+    if (-not (Test-Path -LiteralPath $themePath -PathType Leaf)) { continue }
+    $loaded = Read-DreamSkinTheme -ThemeDirectory $directory.FullName
+    $id = "$($loaded.Theme.id)"
+    if ($id -notmatch '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$') {
+      throw "Local theme id must use lowercase letters, digits, and hyphens: $id"
+    }
+    $destination = Join-Path $paths.Saved $id
+    Ensure-DreamSkinManagedDirectory -Path $destination -Root $paths.Root
+    $extension = [System.IO.Path]::GetExtension($loaded.ImagePath).ToLowerInvariant()
+    $imageName = 'art' + $extension
+    $destinationImage = Join-Path $destination $imageName
+    Assert-DreamSkinNoReparseComponents -Path $destinationImage
+    Copy-Item -LiteralPath $loaded.ImagePath -Destination $destinationImage -Force
+    Assert-DreamSkinImageFile -Path $destinationImage
+    $theme = $loaded.Theme | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+    $theme.image = $imageName
+    Write-DreamSkinTheme -ThemeDirectory $destination -Theme $theme
+    $synced += Read-DreamSkinTheme -ThemeDirectory $destination
+  }
+  return @($synced)
 }
 
 function New-DreamSkinThemeImageName {
