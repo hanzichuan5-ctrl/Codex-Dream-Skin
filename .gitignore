@@ -1,5 +1,7 @@
 **/.DS_Store
 *.log
+runtime-data/
+dream-skin-settings.json
 *.tmp
 .DS_Store
 .idea/

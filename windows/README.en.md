@@ -30,7 +30,7 @@ The installer validates the official ChatGPT Store package and Node.js, saves a 
 
 Legacy desktop shortcuts named `Codex Dream Skin*` are removed only after the installer confirms that it owns them. The installer will not overwrite an unrelated `ChatGPT.lnk`.
 
-`Bypass` in the install command applies only to that user-initiated installer process. The installer verifies the runtime copy with SHA-256, then clears download-zone markers only from managed PowerShell copies under `%LOCALAPPDATA%\CodexDreamSkin\engine`. Daily shortcuts use `RemoteSigned` and do not override system or enterprise Group Policy.
+`Bypass` in the install command applies only to that user-initiated installer process. The installer verifies the runtime copy with SHA-256, then clears download-zone markers only from managed PowerShell copies under the project-local `runtime-data\engine`. Daily shortcuts use `RemoteSigned` and do not override system or enterprise Group Policy.
 
 Pass `-Port` during installation to use a fixed custom port. Valid ports range from `1024` through `65535`.
 
@@ -56,7 +56,7 @@ When Codex reopens, return to this task from the sidebar to continue checking th
 
 Use the desktop `ChatGPT` shortcut as the normal launcher. It carries the official ChatGPT icon but runs the Dream Skin launcher first, and asks for confirmation before restarting an already-open plain ChatGPT session.
 
-Dream Skin uses `%LOCALAPPDATA%\CodexDreamSkin\profile` as an isolated cache directory. Modern Chromium requires a non-default user-data directory before it will enable local remote debugging. This does not modify the official Codex installation. Codex may ask you to confirm sign-in the first time this isolated profile opens.
+Dream Skin uses the project-local `runtime-data\profile` as an isolated cache directory. Modern Chromium requires a non-default user-data directory before it will enable local remote debugging. This does not modify the official Codex installation. Codex may ask you to confirm sign-in the first time this isolated profile opens.
 
 Command-line launch:
 
@@ -125,16 +125,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\restore-dream-
 
 | Purpose | Path |
 |---------|------|
-| Dream Skin state root | `%LOCALAPPDATA%\CodexDreamSkin` |
-| Active theme | `%LOCALAPPDATA%\CodexDreamSkin\active-theme` |
-| Saved themes | `%LOCALAPPDATA%\CodexDreamSkin\themes` |
-| Local theme library setting | `%LOCALAPPDATA%\CodexDreamSkin\local-theme-library.txt` |
+| Dream Skin state root | `<project>\runtime-data` |
+| Active theme | `runtime-data\active-theme` |
+| Saved themes | `runtime-data\themes` |
+| Local theme library setting | `runtime-data\local-theme-library.txt` |
 | Editable private themes | `<repository>\local-themes` (not committed to Git) |
-| Imported image archive | `%LOCALAPPDATA%\CodexDreamSkin\images` |
-| Session state | `%LOCALAPPDATA%\CodexDreamSkin\state.json` |
-| Injector log | `%LOCALAPPDATA%\CodexDreamSkin\injector.log` |
-| Injector error log | `%LOCALAPPDATA%\CodexDreamSkin\injector-error.log` |
-| Verification log | `%LOCALAPPDATA%\CodexDreamSkin\verify.log` |
+| Imported image archive | `runtime-data\images` |
+| Session state | `runtime-data\state.json` |
+| Runtime logs | `runtime-data\logs` |
+| Package temporary files | `runtime-data\temp` |
 | Codex configuration | `%USERPROFILE%\.codex\config.toml` |
 
 See [`../docs/platforms.md`](../docs/platforms.md) for the complete platform path reference.

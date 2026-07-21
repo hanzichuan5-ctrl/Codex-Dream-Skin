@@ -30,7 +30,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-dream-
 
 旧版桌面 `Codex Dream Skin*` 快捷方式会在确认属于本工具后删除。安装器不会覆盖其他来源的同名 `ChatGPT.lnk`。
 
-安装命令中的 `Bypass` 只作用于这一次由用户明确发起的安装进程。安装器会先校验运行时副本的 SHA-256，再仅对 `%LOCALAPPDATA%\CodexDreamSkin\engine` 中受管的 PowerShell 副本清除下载区标记。日常快捷方式使用 `RemoteSigned`，不会绕过系统或企业组策略。
+安装命令中的 `Bypass` 只作用于这一次由用户明确发起的安装进程。安装器会先校验运行时副本的 SHA-256，再仅对项目内 `runtime-data\engine` 中受管的 PowerShell 副本清除下载区标记。日常快捷方式使用 `RemoteSigned`，不会绕过系统或企业组策略。
 
 如需使用自定义端口，可以在安装时传入 `-Port`。端口范围必须是 `1024` 到 `65535`。
 
@@ -56,7 +56,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-after-
 
 推荐直接从桌面的 `ChatGPT` 快捷方式启动。它使用官方 ChatGPT 图标，但实际会先运行 Dream Skin 启动器；发现普通 ChatGPT 已经运行时会先询问是否重启。
 
-Dream Skin 会使用 `%LOCALAPPDATA%\CodexDreamSkin\profile` 作为独立缓存目录。这是 Chromium 136 之后启用本机调试所必需的安全边界；它不会修改官方 Codex 安装目录。首次进入该独立配置时，Codex 可能要求重新确认登录。
+Dream Skin 会使用项目内的 `runtime-data\profile` 作为独立缓存目录。这是 Chromium 136 之后启用本机调试所必需的安全边界；它不会修改官方 Codex 安装目录。首次进入该独立配置时，Codex 可能要求重新确认登录。
 
 命令行启动：
 
@@ -174,15 +174,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\restore-dream-
 
 | 用途 | 路径 |
 |------|------|
-| Dream Skin 状态根目录 | `%LOCALAPPDATA%\CodexDreamSkin` |
-| 当前主题 | `%LOCALAPPDATA%\CodexDreamSkin\active-theme` |
-| 已保存主题 | `%LOCALAPPDATA%\CodexDreamSkin\themes` |
-| 导入图片归档 | `%LOCALAPPDATA%\CodexDreamSkin\images` |
-| 本地主题库路径记录 | `%LOCALAPPDATA%\CodexDreamSkin\local-theme-library.txt` |
-| 会话状态 | `%LOCALAPPDATA%\CodexDreamSkin\state.json` |
-| 注入器日志 | `%LOCALAPPDATA%\CodexDreamSkin\injector.log` |
-| 注入器错误日志 | `%LOCALAPPDATA%\CodexDreamSkin\injector-error.log` |
-| 验证日志 | `%LOCALAPPDATA%\CodexDreamSkin\verify.log` |
+| Dream Skin 状态根目录 | `<项目根目录>\runtime-data` |
+| 当前主题 | `runtime-data\active-theme` |
+| 已保存主题 | `runtime-data\themes` |
+| 导入图片归档 | `runtime-data\images` |
+| 本地主题库路径记录 | `runtime-data\local-theme-library.txt` |
+| 会话状态 | `runtime-data\state.json` |
+| 全部运行日志 | `runtime-data\logs` |
+| 主题包临时文件 | `runtime-data\temp` |
+| 配置与迁移备份 | `runtime-data\backups`、`runtime-data\migration-backups` |
 | Codex 配置 | `%USERPROFILE%\.codex\config.toml` |
 
 更完整的平台路径说明见 [`../docs/platforms.md`](../docs/platforms.md)。

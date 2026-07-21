@@ -6,11 +6,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $SkillRoot = Split-Path -Parent $PSScriptRoot
-$StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+$StateRoot = $null
 $Engine = $null
 . (Join-Path $PSScriptRoot 'common-windows.ps1')
 . (Join-Path $PSScriptRoot 'theme-windows.ps1')
 . (Join-Path $PSScriptRoot 'theme-package-windows.ps1')
+$StateRoot = Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot
+$DataPaths = Get-DreamSkinDataPaths -StateRoot $StateRoot
+$null = Remove-DreamSkinStaleTempDirectories -StateRoot $StateRoot
+$null = Invoke-DreamSkinLogMaintenance -StateRoot $StateRoot
 $Engine = Get-DreamSkinRuntimeEnginePaths -StateRoot $StateRoot
 
 if (-not $BundleRoot) {
@@ -58,7 +62,7 @@ function Get-DreamSkinBundledPackages {
 }
 
 function Get-DreamSkinManagerStatus {
-  $backup = Join-Path $StateRoot 'config.before-dream-skin.toml'
+  $backup = Join-Path $DataPaths.Backups 'config.before-dream-skin.toml'
   $activeTheme = $null
   $activePath = (Get-DreamSkinThemePaths -StateRoot $StateRoot).Active
   if (Test-Path -LiteralPath (Join-Path $activePath 'theme.json') -PathType Leaf) {
@@ -82,6 +86,10 @@ if ($SelfTest) {
     ok = $true
     skillRoot = $SkillRoot
     bundleRoot = $BundleRoot
+    projectRoot = Find-DreamSkinProjectRoot -StartPath $PSScriptRoot
+    dataRoot = $StateRoot
+    logsRoot = $DataPaths.Logs
+    tempRoot = $DataPaths.Temp
     installed = $status.Installed
     bundledThemeCount = @(Get-DreamSkinBundledPackages).Count
   } | ConvertTo-Json -Compress
@@ -527,7 +535,8 @@ function Start-DreamSkinManagerAction {
     [ValidateSet('Native', 'Hero')][string]$SelectedLayoutMode = 'Native'
   )
   $actionScript = Join-Path $PSScriptRoot 'theme-manager-action.ps1'
-  $logDirectory = Join-Path $StateRoot 'manager-logs'
+  $logDirectory = $DataPaths.Logs
+  Invoke-DreamSkinLogMaintenance -StateRoot $StateRoot
   if (-not (Test-Path -LiteralPath $logDirectory -PathType Container)) {
     New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
   }

@@ -20,7 +20,8 @@ try {
   $node = Get-DreamSkinNodeRuntime
   $currentCodex = Get-DreamSkinCodexInstall
   $codex = $currentCodex
-  $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  $StateRoot = Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot
+  $dataPaths = Get-DreamSkinDataPaths -StateRoot $StateRoot
   if (-not $ProfilePath) {
     # Chromium 136+ ignores remote debugging for the application's default profile.
     $ProfilePath = Join-Path $StateRoot 'profile'
@@ -28,9 +29,12 @@ try {
   $themePaths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $themePaths.Root -Root $themePaths.Root
   $StatePath = Join-Path $StateRoot 'state.json'
-  $StdoutPath = Join-Path $StateRoot 'injector.log'
-  $StderrPath = Join-Path $StateRoot 'injector-error.log'
-  $VerifyPath = Join-Path $StateRoot 'verify.log'
+  $StdoutPath = Join-Path $dataPaths.Logs 'injector.log'
+  $StderrPath = Join-Path $dataPaths.Logs 'injector-error.log'
+  $VerifyPath = Join-Path $dataPaths.Logs 'verify.log'
+  $null = Remove-DreamSkinStaleTempDirectories -StateRoot $StateRoot
+  Invoke-DreamSkinLogMaintenance -StateRoot $StateRoot `
+    -ActiveLogPaths @($StdoutPath, $StderrPath, $VerifyPath)
   $themePaths = Initialize-DreamSkinThemeStore -SkillRoot (Split-Path -Parent $PSScriptRoot) -StateRoot $StateRoot
   $pauseWasSet = Test-DreamSkinPaused -StateRoot $StateRoot
 

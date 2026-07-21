@@ -24,6 +24,6 @@ local-themes/
 
 新生成图片使用 `windows/scripts/theme-project-manager.ps1 -Action AddCandidate` 追加为候选版本。只有同时提供首页与任务页预览并执行 `-Action ApproveCandidate` 后，工具才会创建 `backgrounds/approved-vXXX.*`，并让 `theme.json` 指向该文件。未验收工程不能导出部署包。
 
-Windows 安装器会校验本地主题后复制到 `%LOCALAPPDATA%\CodexDreamSkin\themes`。托盘菜单负责切换、导入和导出主题；部署包只包含运行所需文件，完整工程包还会包含 `sources/`、`previews/` 和维护说明。
+Windows 安装器会校验本地主题后复制到项目内的 `runtime-data\themes`。托盘菜单负责切换、导入和导出主题；部署包只包含运行所需文件，完整工程包还会包含 `sources/`、`previews/` 和维护说明。
 
-`dist`、EXE 解压目录和 `%LOCALAPPDATA%\CodexDreamSkin` 都是生成物或运行副本，不应作为素材来源，也不要在这些位置手工维护主题。
+`dist`、EXE 解压目录和 `runtime-data` 都是生成物或运行副本，不应作为素材来源，也不要在这些位置手工维护主题。

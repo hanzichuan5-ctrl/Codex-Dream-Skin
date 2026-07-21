@@ -1,5 +1,7 @@
 # Windows Changelog
 
+- Dream Skin 的 Engine、主题、独立 Chromium profile、状态、日志和临时文件现在统一位于项目内的 `runtime-data`。项目根目录的 `dream-skin-settings.json` 是唯一数据路径设置，且拒绝项目目录之外的路径。日志按单文件 10 MB、最多 20 个历史文件、总量约 100 MB 清理；旧 `%LOCALAPPDATA%\CodexDreamSkin` 数据可通过校验式迁移保留一份 D 盘备份，旧 C 盘副本不会自动删除。
+
 ## 未发布
 
 - 主题可通过可选的 `art.overlayStrength.home/task/sidebar` 独立调整背景遮罩；未配置主题继续使用原有默认值，切换主题时会清除覆盖，避免视觉设置串到其他主题。

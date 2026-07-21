@@ -25,7 +25,10 @@ try {
     }
   }
 
-  $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  $ProjectRoot = Find-DreamSkinProjectRoot -StartPath $PSScriptRoot
+  $StateRoot = Resolve-DreamSkinStateRoot -ProjectRoot $ProjectRoot -ScriptRoot $PSScriptRoot
+  $null = Write-DreamSkinSettings -ProjectRoot $ProjectRoot -StateRoot $StateRoot
+  $dataPaths = Get-DreamSkinDataPaths -StateRoot $StateRoot
   $themePaths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   $hadActiveTheme = Test-Path -LiteralPath (Join-Path $themePaths.Active 'theme.json') -PathType Leaf
   Ensure-DreamSkinManagedDirectory -Path $themePaths.Root -Root $themePaths.Root
@@ -50,7 +53,8 @@ try {
     }
   }
   $ConfigPath = Join-Path $HOME '.codex\config.toml'
-  $BackupPath = Join-Path $StateRoot 'config.before-dream-skin.toml'
+  Ensure-DreamSkinManagedDirectory -Path $dataPaths.Backups -Root $StateRoot
+  $BackupPath = Join-Path $dataPaths.Backups 'config.before-dream-skin.toml'
   Install-DreamSkinBaseTheme -ConfigPath $ConfigPath -BackupPath $BackupPath
 
   if (-not $NoShortcuts) {

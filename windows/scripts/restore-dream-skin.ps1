@@ -37,7 +37,8 @@ try {
   }
   Assert-DreamSkinPort -Port $Port
 
-  $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  $StateRoot = Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot
+  $dataPaths = Get-DreamSkinDataPaths -StateRoot $StateRoot
   $themePaths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $themePaths.Root -Root $themePaths.Root
   $StatePath = Join-Path $StateRoot 'state.json'
@@ -104,7 +105,7 @@ try {
     }
   }
 
-  $backup = Join-Path $StateRoot 'config.before-dream-skin.toml'
+  $backup = Join-Path $dataPaths.Backups 'config.before-dream-skin.toml'
   $config = Join-Path $HOME '.codex\config.toml'
   if ($RecoverConfigBackup) {
     if (-not (Test-Path -LiteralPath $backup)) { throw 'No pre-install config backup is available.' }
@@ -133,7 +134,8 @@ try {
 
     if ($RecoverConfigBackup) {
       $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss-fff') + '-' + [guid]::NewGuid().ToString('N')
-      $recoveryBackup = Join-Path $StateRoot "config.before-recovery-$stamp.toml"
+      Ensure-DreamSkinManagedDirectory -Path $dataPaths.Backups -Root $StateRoot
+      $recoveryBackup = Join-Path $dataPaths.Backups "config.before-recovery-$stamp.toml"
       Restore-DreamSkinConfigBackup -ConfigPath $config -BackupPath $backup -RecoveryBackupPath $recoveryBackup
       Write-Host "Recovered the exact pre-install config; previous current config saved at $recoveryBackup"
     } elseif ($RestoreBaseTheme) {
@@ -141,7 +143,8 @@ try {
     }
     if ($RecoverConfigBackup -or $RestoreBaseTheme) {
       $archiveStamp = (Get-Date).ToString('yyyyMMdd-HHmmss-fff') + '-' + [guid]::NewGuid().ToString('N')
-      $archivePath = Join-Path $StateRoot "config.restored-$archiveStamp.toml"
+      Ensure-DreamSkinManagedDirectory -Path $dataPaths.Backups -Root $StateRoot
+      $archivePath = Join-Path $dataPaths.Backups "config.restored-$archiveStamp.toml"
       Archive-DreamSkinConfigBackup -BackupPath $backup -ArchivePath $archivePath
       Write-Host "Archived the completed pre-install backup at $archivePath"
     }
