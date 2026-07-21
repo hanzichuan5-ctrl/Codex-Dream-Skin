@@ -14,13 +14,13 @@ Apply a reversible renderer skin through Chromium DevTools Protocol while launch
 3. Run `scripts/verify-dream-skin.ps1 -ScreenshotPath <absolute-path>` after launch. Treat a missing continuous wallpaper, home shell, native composer, sidebar layer, or injection marker as failure. The native suggestion count is responsive and may be two to four.
 4. Inspect the screenshot against `references/qa-inventory.md`. Verify both the home screen and a normal task before signing off.
 5. Run `scripts/restore-dream-skin.ps1` to remove the live skin, close the saved CDP session, and reopen Codex normally. Add `-RestoreBaseTheme` to restore only saved appearance keys, `-RecoverConfigBackup` for explicit byte-for-byte recovery of a damaged config, or `-Uninstall` to delete shortcuts. A completed config restore archives that install's backup so a later install captures a fresh baseline.
-6. For a private, editable theme, keep a standalone project at `local-themes/<theme-id>/` with `theme.json`, UI-free background art, source materials, previews, and notes. Use the tray menu to refresh local themes, export either a deployment package or full project package, and import it on a second computer after Dream Skin is installed.
+6. For a private, editable theme, use `local-themes/<theme-id>/` as the only source of truth. Archive immutable reference/material inputs, append numbered candidates, and approve only after both home and task previews exist. The approval step creates or updates `theme.json`; draft projects may be exported only as full project packages.
 
 ## Guardrails
 
 - Preserve the official executable, package signature, user threads, pets, plugins, and authentication state.
 - Theme images must be UI-free wallpapers. Never import a README screenshot, fake window, sidebar, card, composer, logo, or text baked into the bitmap.
-- Use either a continuous 16:9 wallpaper or the supported `layout.mode: "hero"` structure. In hero mode, keep the home route expressive, use a compact task banner, and let the native task content, sidebar, header, and composer remain interactive and readable.
+- Prefer `layout.mode: "native"` for a continuous 16:9 wallpaper that preserves the official ChatGPT layout. Use the supported `layout.mode: "hero"` structure only when the user explicitly wants theme banners; keep native task content, sidebar, header, and composer interactive and readable.
 - `appearance: auto` follows the native computed `color-scheme` first and the system appearance only as a fallback. Image brightness may tune color and composition, but must not flip the user's shell mode; explicit `light` and `dark` remain authoritative.
 - Attach the "选择项目" treatment to Codex's real project-selector toolbar and keep the current project button clickable; never draw a disconnected replacement.
 - Keep decorative layers `pointer-events: none` and keep real buttons, navigation, and composer above them.
@@ -29,6 +29,7 @@ Apply a reversible renderer skin through Chromium DevTools Protocol while launch
 - Keep the injection daemon running for navigation/reload resilience. Its state and logs live under `%LOCALAPPDATA%\CodexDreamSkin`.
 - The watcher registers a generation-checked early payload for connected renderers so reload/navigation can paint the skin before the normal load-event fallback; unsupported CDP targets fall back safely.
 - The active theme, saved themes, imported images, pause marker, local-library pointer, and tray controls live under `%LOCALAPPDATA%\CodexDreamSkin`. Private editable projects live outside that runtime store and must remain Git-ignored. Reject empty or over-16 MB images before copying or encoding them.
+- Treat `.dreamskin-project.json` as project-lifecycle metadata, not a runtime theme field. Preserve recorded source hashes, never overwrite numbered candidates, and reject deployment export unless the approved background, both previews, and `theme.json` still match their approval hashes. Themes without this metadata remain legacy-compatible.
 - Every managed-store write rejects junctions and other reparse points in every existing path component. Imports also use the bundled Node metadata parser before copying to reject dimensions above 16384px or 50MP.
 - CDP targets must use a same-port loopback WebSocket, belong to the current Store package, retain the launch-time Browser ID, and expose expected Codex renderer markers.
 - Loopback prevents LAN exposure, but Chromium CDP has no same-user authentication. Run only trusted local software while the skin is active, and use restore to close the debug session when it is no longer needed.
@@ -56,6 +57,8 @@ node --check assets\renderer-inject.js
 - `assets/theme.json`: shared adaptive theme contract for the seeded preset.
 - `scripts/theme-windows.ps1`: persistent active/saved theme store, safe image import, pause state, and preset seeding.
 - `scripts/theme-package-windows.ps1`: safe ZIP export/import for portable deployment and full editable project packages.
+- `scripts/theme-project-windows.ps1`: project creation, immutable source hashes, candidate versioning, dual-preview approval, and library validation.
+- `scripts/theme-project-manager.ps1`: command-line entry point for validating libraries and managing project lifecycle steps.
 - `scripts/tray-dream-skin.ps1`: Windows Forms tray for apply, pause, import, save, switch, and complete restore.
 - `references/qa-inventory.md`: required functional and visual signoff coverage.
 - `references/runtime-notes.md`: troubleshooting and update behavior.

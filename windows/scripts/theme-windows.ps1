@@ -184,6 +184,28 @@ function Write-DreamSkinTheme {
   Write-DreamSkinUtf8FileAtomically -Path $themePath -Content ($json + "`r`n")
 }
 
+function Set-DreamSkinThemeLayoutMode {
+  param(
+    [Parameter(Mandatory = $true)][string]$ThemeDirectory,
+    [Parameter(Mandatory = $true)][ValidateSet('Native', 'Hero')][string]$LayoutMode
+  )
+  $loaded = Read-DreamSkinTheme -ThemeDirectory $ThemeDirectory
+  $theme = $loaded.Theme | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+  $layout = if ($LayoutMode -eq 'Hero') {
+    [ordered]@{
+      mode = 'hero'
+      homeHero = 'full'
+      taskHero = 'compact'
+      homeAction = 'focus-composer'
+    }
+  } else {
+    [ordered]@{ mode = 'native' }
+  }
+  $theme | Add-Member -NotePropertyName layout -NotePropertyValue ([pscustomobject]$layout) -Force
+  Write-DreamSkinTheme -ThemeDirectory $loaded.Directory -Theme $theme
+  return Read-DreamSkinTheme -ThemeDirectory $loaded.Directory
+}
+
 function Initialize-DreamSkinThemeStore {
   param(
     [Parameter(Mandatory = $true)][string]$SkillRoot,

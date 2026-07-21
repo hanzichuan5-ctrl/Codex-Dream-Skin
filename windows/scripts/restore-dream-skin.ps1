@@ -156,12 +156,16 @@ try {
         (Join-Path $desktop 'Codex Dream Skin.lnk'),
         (Join-Path $desktop 'Codex Dream Skin - Restore.lnk'),
         (Join-Path $desktop 'Codex Dream Skin - Tray.lnk'),
+        (Join-Path $desktop 'Codex Dream Skin - Manager.lnk'),
+        (Join-Path $desktop 'Dream Skin Theme Manager.lnk'),
         (Join-Path $startMenu 'ChatGPT.lnk'),
         (Join-Path $startMenu 'ChatGPT Dream Skin - Restore.lnk'),
         (Join-Path $startMenu 'ChatGPT Dream Skin - Tray.lnk'),
+        (Join-Path $startMenu 'Dream Skin Theme Manager.lnk'),
         (Join-Path $startMenu 'Codex Dream Skin.lnk'),
         (Join-Path $startMenu 'Codex Dream Skin - Restore.lnk'),
-        (Join-Path $startMenu 'Codex Dream Skin - Tray.lnk')
+        (Join-Path $startMenu 'Codex Dream Skin - Tray.lnk'),
+        (Join-Path $startMenu 'Codex Dream Skin - Manager.lnk')
       ) | ForEach-Object { Remove-Item -LiteralPath $_ -Force -ErrorAction SilentlyContinue }
     }
 

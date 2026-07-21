@@ -16,3 +16,7 @@ TASK_PROGRESS.md
 incoming-assets/
 local-themes/**
 !local-themes/README.md
+!local-themes/_template/
+!local-themes/_template/**
+!local-themes/gojo-blue-crystal/
+!local-themes/gojo-blue-crystal/**

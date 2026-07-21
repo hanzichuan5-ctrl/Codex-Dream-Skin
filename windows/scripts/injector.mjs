@@ -286,7 +286,7 @@ const THEME_CHOICES = {
   appearance: new Set(["auto", "light", "dark"]),
   safeArea: new Set(["auto", "left", "right", "center", "none"]),
   taskMode: new Set(["auto", "ambient", "banner", "off"]),
-  layoutMode: new Set(["hero"]),
+  layoutMode: new Set(["native", "adaptive", "hero"]),
   homeHero: new Set(["full"]),
   taskHero: new Set(["compact"]),
   homeAction: new Set(["focus-composer"]),
@@ -341,10 +341,20 @@ async function loadTheme(themeDir) {
     throw new Error("Theme image cannot escape through a link or junction");
   }
   const art = raw.art && typeof raw.art === "object" && !Array.isArray(raw.art) ? raw.art : {};
+  const overlayStrength = art.overlayStrength && typeof art.overlayStrength === "object" &&
+    !Array.isArray(art.overlayStrength) ? art.overlayStrength : {};
   const palette = raw.palette && typeof raw.palette === "object" && !Array.isArray(raw.palette)
     ? raw.palette : {};
   const layout = raw.layout && typeof raw.layout === "object" && !Array.isArray(raw.layout)
     ? raw.layout : {};
+  const normalizedOverlayStrength = {
+    home: normalizedUnit(overlayStrength.home, "art.overlayStrength.home"),
+    task: normalizedUnit(overlayStrength.task, "art.overlayStrength.task"),
+    sidebar: normalizedUnit(overlayStrength.sidebar, "art.overlayStrength.sidebar"),
+  };
+  const presentOverlayStrength = Object.fromEntries(
+    Object.entries(normalizedOverlayStrength).filter(([, value]) => value !== null),
+  );
   const theme = {
     id: normalizedText(raw.id, "id", "custom", 80),
     name: normalizedText(raw.name, "name", "Codex Dream Skin", 120),
@@ -362,6 +372,9 @@ async function loadTheme(themeDir) {
       focusY: normalizedUnit(art.focusY, "art.focusY"),
       safeArea: normalizedChoice(art.safeArea, "art.safeArea", THEME_CHOICES.safeArea, "auto"),
       taskMode: normalizedChoice(art.taskMode, "art.taskMode", THEME_CHOICES.taskMode, "auto"),
+      ...(Object.keys(presentOverlayStrength).length > 0
+        ? { overlayStrength: presentOverlayStrength }
+        : {}),
     },
     layout: {
       mode: normalizedChoice(layout.mode, "layout.mode", THEME_CHOICES.layoutMode, null),

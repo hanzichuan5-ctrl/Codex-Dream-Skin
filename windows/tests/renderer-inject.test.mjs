@@ -91,8 +91,9 @@ function createFixture({
       nodes.set(node.id, node);
     },
   };
+  const shellClasses = new Set();
   const shellMain = {
-    classList: makeClassList(),
+    classList: makeClassList(shellClasses),
     getBoundingClientRect() {
       return { left: 290, top: 36, width: 990, height: 784 };
     },
@@ -176,9 +177,12 @@ function createFixture({
       if (selector === ".dream-home-utility") {
         return utilityClasses.has("dream-home-utility") ? [utilityNode] : [];
       }
+      if (selector === ".dream-home-shell") {
+        if (shellClasses.has("dream-home-shell")) return [shellMain];
+        return staleSkin ? [staleShell] : [];
+      }
       if (!staleSkin) return [];
       if (selector === ".dream-home") return [staleHome];
-      if (selector === ".dream-home-shell") return [staleShell];
       return [];
     },
   };
@@ -237,6 +241,7 @@ function createFixture({
     rootClasses,
     rootStyles,
     revokedUrls,
+    shellClasses,
     routeClasses,
     utilityClasses,
     setShellPresent(value) { hasShell = value; },
@@ -248,12 +253,16 @@ const mainResult = vm.runInNewContext(payload, main.context);
 assert.equal(mainResult.installed, true);
 assert.equal(main.rootClasses.has("codex-dream-skin"), true);
 assert.equal(main.rootStyles.get("--dream-art"), 'url("blob:fixture-1")');
+assert.equal(main.rootStyles.has("--dream-home-overlay-edge"), false);
+assert.equal(main.rootStyles.has("--dream-task-overlay-edge"), false);
+assert.equal(main.rootStyles.has("--dream-home-sidebar-overlay"), false);
 assert.equal(main.nodes.has("codex-dream-skin-style"), true);
 assert.equal(main.nodes.has("codex-dream-skin-chrome"), true);
 assert.equal(main.rootClasses.has("dream-theme-dark"), true);
 assert.equal(main.rootClasses.has("dream-art-standard"), true);
 assert.equal(main.rootClasses.has("dream-task-ambient"), true);
-assert.equal(main.routeClasses.has("dream-task"), true);
+assert.equal(main.rootClasses.has("dream-layout-native"), true);
+assert.equal(main.routeClasses.has("dream-task"), false);
 assert.equal(main.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
 assert.equal(main.rootClasses.has("codex-dream-skin"), false);
 assert.equal(main.rootClasses.has("dream-theme-dark"), false);
@@ -295,7 +304,13 @@ const configured = createFixture({
 const configuredPayload = buildPayload({
   appearance: "light",
   palette: { accent: "#d45a70" },
-  art: { focusX: .15, focusY: .8, safeArea: "right", taskMode: "off" },
+  art: {
+    focusX: .15,
+    focusY: .8,
+    safeArea: "right",
+    taskMode: "off",
+    overlayStrength: { home: .1, task: .7, sidebar: .65 },
+  },
 });
 const configuredResult = vm.runInNewContext(configuredPayload, configured.context);
 assert.equal(configuredResult.adaptive, true);
@@ -306,17 +321,36 @@ assert.equal(configured.rootClasses.has("dream-safe-right"), true);
 assert.equal(configured.rootClasses.has("dream-task-off"), true);
 assert.equal(configured.rootStyles.get("--dream-art-position"), "15% 80%");
 assert.equal(configured.rootStyles.get("--dream-accent"), "#d45a70");
-assert.equal(configured.routeClasses.has("dream-home"), true);
+assert.equal(configured.rootStyles.get("--dream-home-overlay-edge"), "10%");
+assert.equal(configured.rootStyles.get("--dream-home-overlay-mid"), "6.3%");
+assert.equal(configured.rootStyles.get("--dream-home-overlay-far"), "3.5%");
+assert.equal(configured.rootStyles.get("--dream-task-overlay-edge"), "70%");
+assert.equal(configured.rootStyles.get("--dream-task-overlay-mid"), "63%");
+assert.equal(configured.rootStyles.get("--dream-task-overlay-far"), "51.1%");
+assert.equal(configured.rootStyles.get("--dream-home-sidebar-overlay"), "65%");
+assert.equal(configured.rootStyles.get("--dream-task-sidebar-overlay"), "65%");
+assert.equal(configured.rootClasses.has("dream-layout-native"), true);
+assert.equal(configured.routeClasses.has("dream-home"), false);
 assert.equal(configured.routeClasses.has("dream-task"), false);
-assert.equal(configured.utilityClasses.has("dream-home-utility"), true);
+assert.equal(configured.utilityClasses.has("dream-home-utility"), false);
 assert.equal(configured.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
 assert.equal(configured.utilityClasses.has("dream-home-utility"), false);
+assert.equal(configured.rootStyles.has("--dream-home-overlay-edge"), false);
+assert.equal(configured.rootStyles.has("--dream-task-overlay-edge"), false);
+assert.equal(configured.rootStyles.has("--dream-home-sidebar-overlay"), false);
 
 const modernHome = createFixture({ shellPresent: true, modernHomePresent: true });
 vm.runInNewContext(payload, modernHome.context);
-assert.equal(modernHome.routeClasses.has("dream-home"), true);
+assert.equal(modernHome.rootClasses.has("dream-layout-native"), true);
+assert.equal(modernHome.shellClasses.has("dream-home-shell"), true);
+assert.equal(modernHome.routeClasses.has("dream-home"), false);
 assert.equal(modernHome.routeClasses.has("dream-task"), false);
 assert.equal(modernHome.nodes.has("codex-dream-task-hero"), false);
+
+const adaptiveHome = createFixture({ shellPresent: true, modernHomePresent: true });
+vm.runInNewContext(buildPayload({ layout: { mode: "adaptive" } }), adaptiveHome.context);
+assert.equal(adaptiveHome.rootClasses.has("dream-layout-adaptive"), true);
+assert.equal(adaptiveHome.routeClasses.has("dream-home"), true);
 
 const heroTask = createFixture({ shellPresent: true });
 const heroTaskResult = vm.runInNewContext(buildPayload({

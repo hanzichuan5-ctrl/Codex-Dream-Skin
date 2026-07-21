@@ -1,6 +1,6 @@
 ((cssText, artDataUrl, rawConfig) => {
   const SKIN_VERSION = "1.3.0";
-  const STYLE_VERSION = "7";
+  const STYLE_VERSION = "8";
   const STATE_KEY = "__CODEX_DREAM_SKIN_STATE__";
   const STYLE_ID = "codex-dream-skin-style";
   const CHROME_ID = "codex-dream-skin-chrome";
@@ -22,6 +22,8 @@
     "dream-task-ambient",
     "dream-task-banner",
     "dream-task-off",
+    "dream-layout-native",
+    "dream-layout-adaptive",
     "dream-layout-hero",
   ];
   const ROOT_PROPERTIES = [
@@ -32,6 +34,14 @@
     "--dream-accent",
     "--dream-accent-ink",
     "--dream-image-luma",
+    "--dream-home-overlay-edge",
+    "--dream-home-overlay-mid",
+    "--dream-home-overlay-far",
+    "--dream-task-overlay-edge",
+    "--dream-task-overlay-mid",
+    "--dream-task-overlay-far",
+    "--dream-home-sidebar-overlay",
+    "--dream-task-sidebar-overlay",
   ];
   const HOME_UTILITY_CLASS = "dream-home-utility";
   const installToken = {};
@@ -78,6 +88,8 @@
     const taskMode = ["auto", "ambient", "banner", "off"].includes(art.taskMode)
       ? art.taskMode
       : "auto";
+    const overlayStrength = art.overlayStrength && typeof art.overlayStrength === "object" &&
+      !Array.isArray(art.overlayStrength) ? art.overlayStrength : {};
     const metadataRatio = Number(config?.artMetadata?.ratio);
     const layout = config.layout && typeof config.layout === "object" ? config.layout : {};
     const cleanText = (candidate, fallback, max = 96) => {
@@ -91,9 +103,14 @@
       taskMode,
       focusX: hasNumber(art.focusX) ? clamp(art.focusX) : null,
       focusY: hasNumber(art.focusY) ? clamp(art.focusY) : null,
+      homeOverlayStrength: hasNumber(overlayStrength.home) ? clamp(overlayStrength.home) : null,
+      taskOverlayStrength: hasNumber(overlayStrength.task) ? clamp(overlayStrength.task) : null,
+      sidebarOverlayStrength: hasNumber(overlayStrength.sidebar) ? clamp(overlayStrength.sidebar) : null,
       accent: safeAccent,
       initialAspect: Number.isFinite(metadataRatio) && metadataRatio > 0 ? metadataRatio : null,
-      layoutMode: layout.mode === "hero" ? "hero" : "adaptive",
+      layoutMode: ["native", "adaptive", "hero"].includes(layout.mode)
+        ? layout.mode
+        : "native",
       homeHero: layout.homeHero === "full",
       taskHero: layout.taskHero === "compact",
       homeAction: layout.homeAction === "focus-composer" ? "focus-composer" : "none",
@@ -324,7 +341,9 @@
     root.classList.toggle("dream-theme-dark", appearance === "dark");
     root.classList.toggle("dream-art-wide", profile.aspect >= 1.75);
     root.classList.toggle("dream-art-standard", profile.aspect < 1.75);
-    root.classList.toggle("dream-layout-hero", config.layoutMode === "hero");
+    for (const value of ["native", "adaptive", "hero"]) {
+      root.classList.toggle(`dream-layout-${value}`, config.layoutMode === value);
+    }
     for (const value of ["left", "center", "right"]) {
       root.classList.toggle(`dream-focus-${value}`, focus === value);
     }
@@ -341,6 +360,22 @@
     root.style.setProperty("--dream-accent", accent);
     root.style.setProperty("--dream-accent-ink", accentInk);
     root.style.setProperty("--dream-image-luma", profile.luma.toFixed(3));
+    const percent = (value) => `${Math.round(value * 10000) / 100}%`;
+    if (config.homeOverlayStrength !== null) {
+      root.style.setProperty("--dream-home-overlay-edge", percent(config.homeOverlayStrength));
+      root.style.setProperty("--dream-home-overlay-mid", percent(config.homeOverlayStrength * .63));
+      root.style.setProperty("--dream-home-overlay-far", percent(config.homeOverlayStrength * .35));
+    }
+    if (config.taskOverlayStrength !== null) {
+      root.style.setProperty("--dream-task-overlay-edge", percent(config.taskOverlayStrength));
+      root.style.setProperty("--dream-task-overlay-mid", percent(config.taskOverlayStrength * .9));
+      root.style.setProperty("--dream-task-overlay-far", percent(config.taskOverlayStrength * .73));
+    }
+    if (config.sidebarOverlayStrength !== null) {
+      const sidebarPercent = percent(config.sidebarOverlayStrength);
+      root.style.setProperty("--dream-home-sidebar-overlay", sidebarPercent);
+      root.style.setProperty("--dream-task-sidebar-overlay", sidebarPercent);
+    }
   };
 
   const focusComposer = () => {
@@ -466,17 +501,23 @@
         stale.classList.remove("dream-home", "dream-task");
       }
     }
+    const layoutCanReflow = config.layoutMode !== "native";
     for (const candidate of routeCandidates) {
-      candidate.classList.toggle("dream-home", candidate === home);
-      candidate.classList.toggle("dream-task", candidate === task);
+      candidate.classList.toggle("dream-home", layoutCanReflow && candidate === home);
+      candidate.classList.toggle("dream-task", layoutCanReflow && candidate === task);
     }
-    ensureHomeHero(home);
-    ensureTaskHero(task);
-    const utilityBars = new Set(home ? home.querySelectorAll('[class*="_homeUtilityBar_"]') : []);
+    ensureHomeHero(layoutCanReflow ? home : null);
+    ensureTaskHero(layoutCanReflow ? task : null);
+    const utilityBars = new Set(layoutCanReflow && home
+      ? home.querySelectorAll('[class*="_homeUtilityBar_"]')
+      : []);
     for (const candidate of document.querySelectorAll(`.${HOME_UTILITY_CLASS}`)) {
       if (!utilityBars.has(candidate)) candidate.classList.remove(HOME_UTILITY_CLASS);
     }
     for (const candidate of utilityBars) candidate.classList.add(HOME_UTILITY_CLASS);
+    // The shell marker controls which immersive overlay the native layout uses.
+    // Keep it independent from hero/adaptive reflow so native home pages do not
+    // accidentally inherit the much darker task overlay.
     shellMain.classList.toggle("dream-home-shell", Boolean(home));
 
     let chrome = document.getElementById(CHROME_ID);

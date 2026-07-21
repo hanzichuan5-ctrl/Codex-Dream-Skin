@@ -1,6 +1,10 @@
 $script:DreamSkinMaxPackageBytes = 512MB
 $script:DreamSkinMaxPackageEntries = 5000
 
+if (-not (Get-Command Test-DreamSkinThemeProject -ErrorAction SilentlyContinue)) {
+  . (Join-Path $PSScriptRoot 'theme-project-windows.ps1')
+}
+
 function Get-DreamSkinPackageRelativePath {
   param(
     [Parameter(Mandatory = $true)][string]$Root,
@@ -68,7 +72,24 @@ function Export-DreamSkinThemePackage {
   )
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $sourceRoot = [System.IO.Path]::GetFullPath($ThemeDirectory)
-  $loaded = Read-DreamSkinTheme -ThemeDirectory $sourceRoot
+  $projectMetadata = Read-DreamSkinThemeProjectMetadata -ThemeDirectory $sourceRoot
+  $loaded = $null
+  if ($Mode -eq 'Project' -and $null -ne $projectMetadata) {
+    $packageThemeId = "$($projectMetadata.themeId)"
+    $packageThemeName = "$($projectMetadata.themeName)"
+  } else {
+    $loaded = Read-DreamSkinTheme -ThemeDirectory $sourceRoot
+    $packageThemeId = "$($loaded.Theme.id)"
+    $packageThemeName = "$($loaded.Theme.name)"
+  }
+  if ($Mode -eq 'Deployment') {
+    $projectValidation = Test-DreamSkinThemeProject -ThemeDirectory $sourceRoot
+    if ($projectValidation.Managed -and -not $projectValidation.ReadyForDeployment) {
+      $details = @($projectValidation.Issues) -join '; '
+      if (-not $details) { $details = 'home and task previews have not been approved' }
+      throw "Theme project is not ready for deployment: $details"
+    }
+  }
   $destinationPath = [System.IO.Path]::GetFullPath($Destination)
   $destinationParent = Split-Path -Parent $destinationPath
   if (-not (Test-Path -LiteralPath $destinationParent -PathType Container)) {
@@ -92,8 +113,8 @@ function Export-DreamSkinThemePackage {
     $manifest = [ordered]@{
       packageVersion = 1
       mode = $Mode.ToLowerInvariant()
-      themeId = "$($loaded.Theme.id)"
-      themeName = "$($loaded.Theme.name)"
+      themeId = $packageThemeId
+      themeName = $packageThemeName
     }
     Write-DreamSkinUtf8FileAtomically -Path (Join-Path $staging '.dreamskin-package.json') `
       -Content (($manifest | ConvertTo-Json -Depth 4) + "`r`n")
@@ -107,6 +128,74 @@ function Export-DreamSkinThemePackage {
     Remove-DreamSkinPackageTempDirectory -Path $staging
   }
   return $destinationPath
+}
+
+function New-DreamSkinThemePackageFromImage {
+  param(
+    [Parameter(Mandatory = $true)][string]$ImagePath,
+    [Parameter(Mandatory = $true)][string]$Name,
+    [Parameter(Mandatory = $true)][ValidateSet('Native', 'Hero')][string]$LayoutMode,
+    [Parameter(Mandatory = $true)][string]$Destination,
+    [ValidateSet('Auto', 'Light', 'Dark')][string]$Appearance = 'Auto',
+    [string]$Id
+  )
+  $source = [System.IO.Path]::GetFullPath($ImagePath)
+  Assert-DreamSkinImageFile -Path $source
+  $resolvedName = $Name.Trim()
+  if (-not $resolvedName -or $resolvedName.Length -gt 80 -or $resolvedName -match '[\u0000-\u001f]') {
+    throw 'Theme name must be between 1 and 80 visible characters.'
+  }
+  if (-not $Id) {
+    $Id = 'custom-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '-' +
+      [guid]::NewGuid().ToString('N').Substring(0, 6)
+  }
+  $Id = $Id.ToLowerInvariant()
+  if ($Id -notmatch '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$') {
+    throw 'Theme id must use lowercase letters, digits, and hyphens.'
+  }
+  $destinationPath = [System.IO.Path]::GetFullPath($Destination)
+  $destinationParent = Split-Path -Parent $destinationPath
+  if (-not (Test-Path -LiteralPath $destinationParent -PathType Container)) {
+    New-Item -ItemType Directory -Path $destinationParent -Force | Out-Null
+  }
+
+  $staging = New-DreamSkinPackageTempDirectory
+  try {
+    $extension = [System.IO.Path]::GetExtension($source).ToLowerInvariant()
+    $imageName = 'background' + $extension
+    Copy-Item -LiteralPath $source -Destination (Join-Path $staging $imageName) -Force
+    $layout = if ($LayoutMode -eq 'Hero') {
+      [ordered]@{
+        mode = 'hero'
+        homeHero = 'full'
+        taskHero = 'compact'
+        homeAction = 'focus-composer'
+      }
+    } else {
+      [ordered]@{ mode = 'native' }
+    }
+    $theme = [ordered]@{
+      schemaVersion = 2
+      id = $Id
+      name = $resolvedName
+      image = $imageName
+      appearance = $Appearance.ToLowerInvariant()
+      art = [ordered]@{
+        focusX = $null
+        focusY = $null
+        safeArea = 'auto'
+        taskMode = if ($LayoutMode -eq 'Hero') { 'banner' } else { 'ambient' }
+      }
+      layout = $layout
+      palette = [ordered]@{}
+    }
+    Write-DreamSkinTheme -ThemeDirectory $staging -Theme ([pscustomobject]$theme)
+    $package = Export-DreamSkinThemePackage -ThemeDirectory $staging -Mode Deployment `
+      -Destination $destinationPath
+    return [pscustomobject]@{ Id = $Id; Name = $resolvedName; Package = $package }
+  } finally {
+    Remove-DreamSkinPackageTempDirectory -Path $staging
+  }
 }
 
 function Expand-DreamSkinThemePackageSafely {
@@ -166,9 +255,21 @@ function Import-DreamSkinThemePackage {
     if ($manifest.packageVersion -ne 1 -or $manifest.mode -notin @('deployment', 'project')) {
       throw 'Theme package manifest is unsupported.'
     }
-    $loaded = Read-DreamSkinTheme -ThemeDirectory $staging
-    $id = "$($loaded.Theme.id)"
+    $loaded = $null
+    $themePath = Join-Path $staging 'theme.json'
+    if (Test-Path -LiteralPath $themePath -PathType Leaf) {
+      $loaded = Read-DreamSkinTheme -ThemeDirectory $staging
+      $id = "$($loaded.Theme.id)"
+    } elseif ($manifest.mode -eq 'project') {
+      $id = "$($manifest.themeId)"
+    } else {
+      throw 'Deployment package is missing theme.json.'
+    }
     if ($id -notmatch '^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$') { throw "Theme id is invalid: $id" }
+    if ("$($manifest.themeId)" -cne $id -or
+      ($null -ne $loaded -and "$($manifest.themeName)" -cne "$($loaded.Theme.name)")) {
+      throw 'Theme package manifest does not match theme.json.'
+    }
 
     if ($manifest.mode -eq 'project') {
       $library = Get-DreamSkinLocalThemeLibrary -StateRoot $StateRoot
@@ -178,7 +279,9 @@ function Import-DreamSkinThemePackage {
       New-Item -ItemType Directory -Path $destination -Force | Out-Null
       Copy-DreamSkinPackageTree -Source $staging -Destination $destination
       Remove-Item -LiteralPath (Join-Path $destination '.dreamskin-package.json') -Force -ErrorAction SilentlyContinue
-      $null = Sync-DreamSkinLocalThemeLibrary -LibraryRoot $library -StateRoot $StateRoot
+      if (Test-Path -LiteralPath (Join-Path $destination 'theme.json') -PathType Leaf) {
+        $null = Sync-DreamSkinLocalThemeLibrary -LibraryRoot $library -StateRoot $StateRoot
+      }
     } else {
       $destination = Join-Path $paths.Saved $id
       if ((Test-Path -LiteralPath $destination) -and -not $Force) { throw "Theme already exists: $destination" }
@@ -186,7 +289,16 @@ function Import-DreamSkinThemePackage {
       Copy-DreamSkinPackageTree -Source $staging -Destination $destination
       Remove-Item -LiteralPath (Join-Path $destination '.dreamskin-package.json') -Force -ErrorAction SilentlyContinue
     }
-    return Read-DreamSkinTheme -ThemeDirectory $destination
+    if (Test-Path -LiteralPath (Join-Path $destination 'theme.json') -PathType Leaf) {
+      return Read-DreamSkinTheme -ThemeDirectory $destination
+    }
+    return [pscustomobject]@{
+      Directory = $destination
+      ThemePath = $null
+      ImagePath = $null
+      Theme = $null
+      Project = Read-DreamSkinThemeProjectMetadata -ThemeDirectory $destination
+    }
   } finally {
     Remove-DreamSkinPackageTempDirectory -Path $staging
   }

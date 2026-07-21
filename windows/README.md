@@ -92,6 +92,38 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-dream-s
 
 导入图片必须是纯背景，不要使用包含窗口、侧栏、输入框、文字或按钮的效果截图。图片上限为 16 MB；宽或高不能超过 16384 像素，总像素不能超过 5000 万。
 
+### EXE 主题管理器的布局模式
+
+`Dream Skin 主题管理器.exe` 默认使用“纯换肤（官方布局）”：只处理背景、颜色、透明度和输入框外观，不移动 ChatGPT 官方的标题、建议卡片或输入框。这个模式更适合日常使用，也更能适应 ChatGPT 后续更新。
+
+“高级布局（主题横幅）”会启用主题首页横幅和任务页横幅。它适合完整主题设计，但由于会依赖 ChatGPT 当前页面结构，软件升级后可能需要同步适配。
+
+### 新建可维护的主题工程
+
+EXE 中的“新建主题工程…”会要求选择一张目标效果图和一个或多个素材文件，并把它们原样归档到已配置的 `local-themes/<主题 ID>/sources`。目标效果图只用于描述最终设计，不会直接安装为背景。新工程处于草稿状态，不会自动关闭 ChatGPT、导入主题或生成部署包。
+
+生成新的无界面背景后，通过主题工程工具追加候选版本：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\theme-project-manager.ps1 `
+  -Action AddCandidate `
+  -ThemeDirectory "<local-themes\主题 ID>" `
+  -CandidateImage "<新生成的背景图>"
+```
+
+把候选图实际套入 ChatGPT 并保存首页、普通任务页两张预览后，再晋级：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\theme-project-manager.ps1 `
+  -Action ApproveCandidate `
+  -ThemeDirectory "<local-themes\主题 ID>" `
+  -CandidateVersion v001 `
+  -HomePreview "<首页截图>" `
+  -TaskPreview "<任务页截图>"
+```
+
+晋级步骤会复制已确认背景和预览、记录 SHA-256，并生成或更新 `theme.json`。验收后图片或配置发生变化时，部署导出会失败，必须作为新候选重新确认。
+
 ## 私人主题库与跨电脑使用
 
 如果想长期维护多套个人皮肤，请把每套主题放在仓库根目录的 `local-themes/<主题 ID>/`。这个目录默认不提交到 Git，适合存放自己拍摄的照片、概念稿、预览图和运行素材。安装器会自动同步主题，托盘中的「本地主题」可直接切换；修改素材后选择「刷新本地主题库」即可更新。
@@ -101,11 +133,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-dream-s
 ```text
 local-themes/<theme-id>/
 ├── theme.json
-├── backgrounds/    # 无 UI 的运行时背景或人物横幅
+├── .dreamskin-project.json  # 制作状态、版本和素材哈希
+├── PROJECT.md       # 设计目标与维护说明
+├── backgrounds/    # 已验收的无 UI 运行背景或人物横幅
+├── candidates/     # 不覆盖的 v001、v002……候选图
 ├── decorations/    # 可选装饰素材
-├── previews/       # 效果预览
-├── sources/        # 原始照片和概念稿
-└── NOTES.md        # 私人用途和维护说明
+├── previews/       # 首页和任务页实际效果截图
+└── sources/
+    ├── reference/  # 目标效果图
+    ├── materials/  # 人物、背景和装饰原图
+    └── editable/   # 蒙版和分层稿
 ```
 
 托盘的「导出当前主题」提供两种包：

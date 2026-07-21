@@ -62,6 +62,7 @@ try {
     $startScript = $engine.Start
     $restoreScript = $engine.Restore
     $trayScript = $engine.Tray
+    $managerScript = $engine.Manager
     $portArgument = if ($PortExplicit) { " -Port $Port" } else { '' }
 
     function Test-DreamSkinOwnedShortcut {
@@ -69,7 +70,7 @@ try {
       if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
       $candidate = $shell.CreateShortcut($Path)
       if (-not (Test-DreamSkinPathEqual -Left $candidate.TargetPath -Right $powershell)) { return $false }
-      foreach ($managedScript in @($startScript, $restoreScript, $trayScript)) {
+      foreach ($managedScript in @($startScript, $restoreScript, $trayScript, $managerScript)) {
         if (Test-DreamSkinCommandLineToken -CommandLine $candidate.Arguments -Token $managedScript) {
           return $true
         }
@@ -117,13 +118,30 @@ try {
     $tray.Description = 'Open ChatGPT Dream Skin status and theme controls in the system tray'
     $tray.Save()
 
+    foreach ($folder in @($desktop, $startMenu)) {
+      $managerPath = Join-Path $folder 'Dream Skin Theme Manager.lnk'
+      if ((Test-Path -LiteralPath $managerPath -PathType Leaf) -and
+        -not (Test-DreamSkinOwnedShortcut -Path $managerPath)) {
+        throw "A non-Dream-Skin theme manager shortcut already exists: $managerPath"
+      }
+      $manager = $shell.CreateShortcut($managerPath)
+      $manager.TargetPath = $powershell
+      $manager.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File `"$managerScript`""
+      $manager.WorkingDirectory = $engine.Root
+      $manager.IconLocation = $shortcutIcon
+      $manager.Description = 'Install, switch, and restore Dream Skin themes without a terminal'
+      $manager.Save()
+    }
+
     foreach ($legacyShortcut in @(
       (Join-Path $desktop 'Codex Dream Skin.lnk'),
       (Join-Path $desktop 'Codex Dream Skin - Restore.lnk'),
       (Join-Path $desktop 'Codex Dream Skin - Tray.lnk'),
+      (Join-Path $desktop 'Codex Dream Skin - Manager.lnk'),
       (Join-Path $startMenu 'Codex Dream Skin.lnk'),
       (Join-Path $startMenu 'Codex Dream Skin - Restore.lnk'),
-      (Join-Path $startMenu 'Codex Dream Skin - Tray.lnk')
+      (Join-Path $startMenu 'Codex Dream Skin - Tray.lnk'),
+      (Join-Path $startMenu 'Codex Dream Skin - Manager.lnk')
     )) {
       Remove-DreamSkinOwnedShortcut -Path $legacyShortcut
     }

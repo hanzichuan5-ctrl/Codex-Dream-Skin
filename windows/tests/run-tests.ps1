@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $Root 'scripts\common-windows.ps1')
 . (Join-Path $Root 'scripts\theme-windows.ps1')
+. (Join-Path $Root 'scripts\theme-project-windows.ps1')
 . (Join-Path $Root 'scripts\theme-package-windows.ps1')
 
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) "codex-dream-skin-tests-$PID-$([guid]::NewGuid().ToString('N'))"
@@ -169,6 +170,7 @@ try {
     "Join-Path `$folder 'ChatGPT.lnk'",
     "Join-Path `$startMenu 'ChatGPT Dream Skin - Restore.lnk'",
     "Join-Path `$startMenu 'ChatGPT Dream Skin - Tray.lnk'",
+    "Join-Path `$folder 'Dream Skin Theme Manager.lnk'",
     'function Test-DreamSkinOwnedShortcut',
     'Remove-DreamSkinOwnedShortcut -Path $legacyShortcut'
   )) {
@@ -176,7 +178,7 @@ try {
       throw "Installer shortcut still depends on its source checkout: $requiredShortcutBinding"
     }
   }
-  if ([regex]::Matches($installSource, '-ExecutionPolicy RemoteSigned').Count -ne 4 -or
+  if ([regex]::Matches($installSource, '-ExecutionPolicy RemoteSigned').Count -ne 5 -or
     $installSource.Contains('-ExecutionPolicy Bypass')) {
     throw 'Installer shortcuts or tray launch still bypass the PowerShell execution policy.'
   }
@@ -705,6 +707,120 @@ try {
     throw 'Saved theme creation or discovery failed.'
   }
   $null = Use-DreamSkinSavedTheme -ThemeDirectory $savedTheme.Directory -StateRoot $themeStateRoot
+  $nativeTheme = Set-DreamSkinThemeLayoutMode -ThemeDirectory $themePaths.Active -LayoutMode Native
+  if ($nativeTheme.Theme.layout.mode -cne 'native' -or $nativeTheme.Theme.layout.PSObject.Properties['homeHero']) {
+    throw 'Native layout mode retained structure-changing hero metadata.'
+  }
+  $heroTheme = Set-DreamSkinThemeLayoutMode -ThemeDirectory $themePaths.Active -LayoutMode Hero
+  if ($heroTheme.Theme.layout.mode -cne 'hero' -or $heroTheme.Theme.layout.homeHero -cne 'full' -or
+    $heroTheme.Theme.layout.taskHero -cne 'compact') {
+    throw 'Hero layout mode did not write the supported layout contract.'
+  }
+
+  $imageBuiltPackage = Join-Path $temporaryRoot 'image-built.dreamskin.zip'
+  $builtTheme = New-DreamSkinThemePackageFromImage `
+    -ImagePath (Join-Path $Root 'assets\dream-reference.jpg') -Name '图片制作主题' `
+    -Id 'image-built-theme' -LayoutMode Native -Appearance Auto -Destination $imageBuiltPackage
+  $imageBuiltState = Join-Path $temporaryRoot 'image-built-state'
+  $null = Initialize-DreamSkinThemeStore -SkillRoot $Root -StateRoot $imageBuiltState
+  $imageBuiltImport = Import-DreamSkinThemePackage -PackagePath $builtTheme.Package -StateRoot $imageBuiltState
+  if ($imageBuiltImport.Theme.id -cne 'image-built-theme' -or
+    $imageBuiltImport.Theme.name -cne '图片制作主题' -or
+    $imageBuiltImport.Theme.layout.mode -cne 'native' -or
+    -not (Test-Path -LiteralPath $imageBuiltImport.ImagePath -PathType Leaf)) {
+    throw 'Image-to-theme package creation or import lost native layout metadata.'
+  }
+  $duplicateImagePackageRejected = $false
+  try {
+    $null = New-DreamSkinThemePackageFromImage `
+      -ImagePath (Join-Path $Root 'assets\dream-reference.jpg') -Name '重复输出' `
+      -Id 'duplicate-image-theme' -LayoutMode Native -Destination $imageBuiltPackage
+  } catch { $duplicateImagePackageRejected = $true }
+  if (-not $duplicateImagePackageRejected) { throw 'Image theme creation overwrote an existing package.' }
+
+  $projectLibraryRoot = Join-Path $temporaryRoot 'managed-project-library'
+  New-Item -ItemType Directory -Path $projectLibraryRoot | Out-Null
+  $managedProject = New-DreamSkinThemeProject -LibraryRoot $projectLibraryRoot `
+    -Id 'managed-draft-theme' -Name '受管草稿主题' `
+    -ReferenceImage (Join-Path $Root 'assets\dream-reference.jpg') `
+    -MaterialImages @((Join-Path $Root 'assets\dream-reference.jpg')) `
+    -LayoutMode Hero -Appearance Dark
+  foreach ($requiredProjectPath in @($managedProject.Reference, $managedProject.Materials,
+    $managedProject.Editable, $managedProject.Candidates, $managedProject.Backgrounds,
+    $managedProject.Previews, $managedProject.Decorations, $managedProject.Metadata, $managedProject.Notes)) {
+    if (-not (Test-Path -LiteralPath $requiredProjectPath)) {
+      throw "Managed theme project structure is incomplete: $requiredProjectPath"
+    }
+  }
+  if (Test-Path -LiteralPath (Join-Path $managedProject.Root 'theme.json')) {
+    throw 'Draft theme project created a runtime theme before approval.'
+  }
+  $draftValidation = Test-DreamSkinThemeProject -ThemeDirectory $managedProject.Root
+  if (-not $draftValidation.Managed -or -not $draftValidation.Valid -or $draftValidation.ReadyForDeployment) {
+    throw 'Draft theme project validation returned the wrong lifecycle state.'
+  }
+  $draftDeployment = Join-Path $temporaryRoot 'managed-draft-deployment.dreamskin.zip'
+  $draftDeploymentRejected = $false
+  try {
+    $null = Export-DreamSkinThemePackage -ThemeDirectory $managedProject.Root -Mode Deployment `
+      -Destination $draftDeployment
+  } catch { $draftDeploymentRejected = $true }
+  if (-not $draftDeploymentRejected -or (Test-Path -LiteralPath $draftDeployment)) {
+    throw 'Draft theme project was exported as a deployment package.'
+  }
+  $draftProjectPackage = Join-Path $temporaryRoot 'managed-draft-project.dreamskin.zip'
+  $null = Export-DreamSkinThemePackage -ThemeDirectory $managedProject.Root -Mode Project `
+    -Destination $draftProjectPackage
+  $draftImportState = Join-Path $temporaryRoot 'managed-draft-import-state'
+  $draftImportLibrary = Join-Path $temporaryRoot 'managed-draft-import-library'
+  New-Item -ItemType Directory -Path $draftImportLibrary | Out-Null
+  $null = Initialize-DreamSkinThemeStore -SkillRoot $Root -StateRoot $draftImportState
+  $null = Set-DreamSkinLocalThemeLibrary -LibraryRoot $draftImportLibrary -StateRoot $draftImportState
+  $draftImport = Import-DreamSkinThemePackage -PackagePath $draftProjectPackage -StateRoot $draftImportState
+  if ($draftImport.Project.status -cne 'draft' -or
+    -not (Test-Path -LiteralPath (Join-Path $draftImport.Directory 'sources\reference') -PathType Container) -or
+    (Test-Path -LiteralPath (Join-Path $draftImport.Directory 'theme.json'))) {
+    throw 'Draft project package did not preserve its editable project without creating a runtime theme.'
+  }
+  $candidate = Add-DreamSkinThemeProjectCandidate -ThemeDirectory $managedProject.Root `
+    -ImagePath (Join-Path $Root 'assets\dream-reference.jpg') -Notes 'first candidate'
+  if ($candidate.version -cne 'v001' -or -not (Test-Path -LiteralPath (Join-Path $managedProject.Root $candidate.path))) {
+    throw 'Managed theme candidate was not appended as v001.'
+  }
+  $approvedProject = Approve-DreamSkinThemeProjectCandidate -ThemeDirectory $managedProject.Root `
+    -Version v001 -HomePreview (Join-Path $Root 'assets\dream-reference.jpg') `
+    -TaskPreview (Join-Path $Root 'assets\dream-reference.jpg')
+  if (-not $approvedProject.ReadyForDeployment -or
+    -not (Test-Path -LiteralPath (Join-Path $managedProject.Root 'theme.json'))) {
+    throw 'Approved theme project did not become deployable.'
+  }
+  $managedDeployment = Join-Path $temporaryRoot 'managed-approved-deployment.dreamskin.zip'
+  $null = Export-DreamSkinThemePackage -ThemeDirectory $managedProject.Root -Mode Deployment `
+    -Destination $managedDeployment
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $managedArchive = [System.IO.Compression.ZipFile]::OpenRead($managedDeployment)
+  try {
+    $entryNames = @($managedArchive.Entries | ForEach-Object { $_.FullName.Replace('/', '\') })
+    if ($entryNames -contains '.dreamskin-project.json' -or
+      @($entryNames | Where-Object { $_ -like 'sources\*' -or $_ -like 'previews\*' -or $_ -like 'candidates\*' }).Count -gt 0 -or
+      -not ($entryNames -contains 'theme.json') -or
+      @($entryNames | Where-Object { $_ -like 'backgrounds\approved-v001.*' }).Count -ne 1) {
+      throw 'Deployment package leaked project-only sources, candidates, previews, or metadata.'
+    }
+  } finally { $managedArchive.Dispose() }
+  $managedThemePath = Join-Path $managedProject.Root 'theme.json'
+  $managedTheme = (Read-DreamSkinUtf8File -Path $managedThemePath) | ConvertFrom-Json
+  $managedTheme | Add-Member -NotePropertyName tagline -NotePropertyValue 'changed after approval' -Force
+  Write-DreamSkinTheme -ThemeDirectory $managedProject.Root -Theme $managedTheme
+  $changedDeployment = Join-Path $temporaryRoot 'managed-changed-deployment.dreamskin.zip'
+  $changedDeploymentRejected = $false
+  try {
+    $null = Export-DreamSkinThemePackage -ThemeDirectory $managedProject.Root -Mode Deployment `
+      -Destination $changedDeployment
+  } catch { $changedDeploymentRejected = $true }
+  if (-not $changedDeploymentRejected -or (Test-Path -LiteralPath $changedDeployment)) {
+    throw 'Theme project changed after approval was still exported for deployment.'
+  }
 
   $localLibrary = Join-Path $temporaryRoot 'local-theme-library'
   $localThemeDirectory = Join-Path $localLibrary 'gojo-azure-domain'
@@ -719,7 +835,13 @@ try {
     tagline = '整理灵感，开始今天的冒险'
     image = 'backgrounds/hero.jpg'
     appearance = 'auto'
-    art = [ordered]@{ focusX = 0.63; focusY = 0.46; safeArea = 'left'; taskMode = 'banner' }
+    art = [ordered]@{
+      focusX = 0.63
+      focusY = 0.46
+      safeArea = 'left'
+      taskMode = 'banner'
+      overlayStrength = [ordered]@{ home = 0.24 }
+    }
     layout = [ordered]@{ mode = 'hero'; homeHero = 'full'; taskHero = 'compact'; homeAction = 'focus-composer' }
   }
   Write-DreamSkinUtf8FileAtomically -Path (Join-Path $localThemeDirectory 'theme.json') `
@@ -730,7 +852,8 @@ try {
   if ($configuredLibrary -cne [System.IO.Path]::GetFullPath($localLibrary) -or
     $syncedThemes.Count -ne 1 -or
     $syncedTheme.Theme.layout.mode -cne 'hero' -or
-    $syncedTheme.Theme.layout.taskHero -cne 'compact') {
+    $syncedTheme.Theme.layout.taskHero -cne 'compact' -or
+    [double]$syncedTheme.Theme.art.overlayStrength.home -ne 0.24) {
     throw 'Local theme library discovery or schema-2 hero synchronization failed.'
   }
 
@@ -840,6 +963,28 @@ try {
     '.dream-theme-task-hero'
   )) {
     if (-not $css.Contains($requiredCss)) { throw "Windows immersive CSS is missing: $requiredCss" }
+  }
+  $managerSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\theme-manager.ps1')
+  foreach ($requiredManagerFeature in @(
+    '纯换肤（官方布局）',
+    '高级布局（主题横幅）',
+    '新建主题工程',
+    'New-DreamSkinThemeProject',
+    'Resolve-DreamSkinThemeProjectLibrary',
+    '-SelectedLayoutMode (Get-DreamSkinSelectedLayoutMode)'
+  )) {
+    if (-not $managerSource.Contains($requiredManagerFeature)) {
+      throw "Theme manager image builder or layout selector is missing: $requiredManagerFeature"
+    }
+  }
+  if ($managerSource.Contains('D:\Dream-Skin-Materials') -or
+    $managerSource.Contains('New-DreamSkinThemePackageFromImage')) {
+    throw 'Theme manager still bypasses the local theme project workflow.'
+  }
+  $managerActionSource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\theme-manager-action.ps1')
+  if (-not $managerActionSource.Contains("[ValidateSet('Native', 'Hero')][string]`$LayoutMode") -or
+    -not $managerActionSource.Contains('Set-DreamSkinThemeLayoutMode')) {
+    throw 'Theme manager does not carry the selected native/hero layout into the active theme.'
   }
   $traySource = Read-DreamSkinUtf8File -Path (Join-Path $Root 'scripts\tray-dream-skin.ps1')
   foreach ($requiredTrayAction in @(
@@ -994,6 +1139,7 @@ try {
     $heroPayload.layout.homeHero -cne 'full' -or
     $heroPayload.layout.taskHero -cne 'compact' -or
     $heroPayload.layout.homeAction -cne 'focus-composer' -or
+    [double]$heroPayload.art.overlayStrength.home -ne 0.24 -or
     $heroPayload.heroTitle -cne '我们该做什么？' -or
     $heroPayload.tagline -cne '整理灵感，开始今天的冒险') {
     throw 'Node injector dropped schema-2 hero layout or copy from the managed theme payload.'

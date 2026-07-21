@@ -1,0 +1,52 @@
+{
+    "projectVersion":  1,
+    "themeId":  "gojo-blue-crystal",
+    "themeName":  "五条悟·苍蓝晶域",
+    "status":  "approved",
+    "layoutMode":  "native",
+    "appearance":  "dark",
+    "createdAtUtc":  "2026-07-20T00:00:00.0000000Z",
+    "updatedAtUtc":  "2026-07-21T04:02:05.8565805Z",
+    "sourceAssets":  [
+
+                     ],
+    "candidates":  [
+                       {
+                           "version":  "v001",
+                           "path":  "candidates\\v001.png",
+                           "sha256":  "15D12A41A49E6E2C22765E4A3CE7D08AD30640A302B466A13D37F55B4925A7E1",
+                           "bytes":  6576297,
+                           "createdAtUtc":  "2026-07-20T00:00:00.0000000Z",
+                           "notes":  "由旧版根目录 background.png 原样归档；不是用户最初提供的素材，也未完成首页和任务页验收。"
+                       },
+                       {
+                           "version":  "v002",
+                           "path":  "candidates\\v002.png",
+                           "sha256":  "F722D76D54747F848AD581C76452EEE20C521E03912F753F3704B7CDC56603D7",
+                           "bytes":  7124482,
+                           "createdAtUtc":  "2026-07-20T10:21:15.9885710Z",
+                           "notes":  "v002: subject/background separation pass; brighter clothing midtones, subdued nearby crystals, subtle cool rim light, preserved left safe zone."
+                       },
+                       {
+                           "version":  "v003",
+                           "path":  "candidates\\v003.png",
+                           "sha256":  "F722D76D54747F848AD581C76452EEE20C521E03912F753F3704B7CDC56603D7",
+                           "bytes":  7124482,
+                           "createdAtUtc":  "2026-07-21T03:43:15.5657186Z",
+                           "notes":  "v003: preserve v002 artwork; remove the home main-surface overlay while retaining default task and sidebar overlays for readability."
+                       }
+                   ],
+    "approved":  {
+                     "version":  "v003",
+                     "candidatePath":  "candidates\\v003.png",
+                     "backgroundPath":  "backgrounds\\approved-v003.png",
+                     "homePreviewPath":  "previews\\v003-home.png",
+                     "taskPreviewPath":  "previews\\v003-task.png",
+                     "candidateSha256":  "F722D76D54747F848AD581C76452EEE20C521E03912F753F3704B7CDC56603D7",
+                     "backgroundSha256":  "F722D76D54747F848AD581C76452EEE20C521E03912F753F3704B7CDC56603D7",
+                     "homePreviewSha256":  "E5505FF6263132E081B709A665FA07225F884971D5857698E0A595835BA2EC2F",
+                     "taskPreviewSha256":  "7D64711821524073CDF3C4674C604F00490ACE205D0764FD68E228DA128C71BD",
+                     "themeSha256":  "0D2285B5C045D0BBC157F2F5DB586110D2F15DE40D27A0B815CDE47DDA74AEBA",
+                     "approvedAtUtc":  "2026-07-21T04:02:06.0129299Z"
+                 }
+}
