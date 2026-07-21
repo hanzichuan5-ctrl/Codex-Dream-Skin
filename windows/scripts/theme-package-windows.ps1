@@ -21,16 +21,23 @@ function Get-DreamSkinPackageRelativePath {
 }
 
 function New-DreamSkinPackageTempDirectory {
-  $tempBase = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\')
+  param([string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot))
+  $dataPaths = Get-DreamSkinDataPaths -StateRoot $StateRoot
+  Ensure-DreamSkinManagedDirectory -Path $dataPaths.Root -Root $dataPaths.Root
+  Ensure-DreamSkinManagedDirectory -Path $dataPaths.Temp -Root $dataPaths.Root
+  $tempBase = [System.IO.Path]::GetFullPath($dataPaths.Temp).TrimEnd('\')
   $path = Join-Path $tempBase ('codex-dream-skin-package-' + [guid]::NewGuid().ToString('N'))
-  New-Item -ItemType Directory -Path $path -Force | Out-Null
+  Ensure-DreamSkinManagedDirectory -Path $path -Root $dataPaths.Root
   return $path
 }
 
 function Remove-DreamSkinPackageTempDirectory {
-  param([Parameter(Mandatory = $true)][string]$Path)
+  param(
+    [Parameter(Mandatory = $true)][string]$Path,
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
+  )
   $fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
-  $tempBase = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\')
+  $tempBase = [System.IO.Path]::GetFullPath((Get-DreamSkinDataPaths -StateRoot $StateRoot).Temp).TrimEnd('\')
   if (-not $fullPath.StartsWith($tempBase + '\', [System.StringComparison]::OrdinalIgnoreCase) -or
     [System.IO.Path]::GetFileName($fullPath) -notmatch '^codex-dream-skin-package-[a-f0-9]{32}$') {
     throw "Refusing to remove an unexpected package directory: $fullPath"
@@ -68,7 +75,8 @@ function Export-DreamSkinThemePackage {
   param(
     [Parameter(Mandatory = $true)][string]$ThemeDirectory,
     [Parameter(Mandatory = $true)][ValidateSet('Deployment', 'Project')][string]$Mode,
-    [Parameter(Mandatory = $true)][string]$Destination
+    [Parameter(Mandatory = $true)][string]$Destination,
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $sourceRoot = [System.IO.Path]::GetFullPath($ThemeDirectory)
@@ -99,7 +107,7 @@ function Export-DreamSkinThemePackage {
     throw "Package already exists: $destinationPath"
   }
 
-  $staging = New-DreamSkinPackageTempDirectory
+  $staging = New-DreamSkinPackageTempDirectory -StateRoot $StateRoot
   try {
     if ($Mode -eq 'Project') {
       Copy-DreamSkinPackageTree -Source $sourceRoot -Destination $staging
@@ -125,7 +133,7 @@ function Export-DreamSkinThemePackage {
       $false
     )
   } finally {
-    Remove-DreamSkinPackageTempDirectory -Path $staging
+    Remove-DreamSkinPackageTempDirectory -Path $staging -StateRoot $StateRoot
   }
   return $destinationPath
 }
@@ -137,7 +145,8 @@ function New-DreamSkinThemePackageFromImage {
     [Parameter(Mandatory = $true)][ValidateSet('Native', 'Hero')][string]$LayoutMode,
     [Parameter(Mandatory = $true)][string]$Destination,
     [ValidateSet('Auto', 'Light', 'Dark')][string]$Appearance = 'Auto',
-    [string]$Id
+    [string]$Id,
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $source = [System.IO.Path]::GetFullPath($ImagePath)
   Assert-DreamSkinImageFile -Path $source
@@ -159,7 +168,7 @@ function New-DreamSkinThemePackageFromImage {
     New-Item -ItemType Directory -Path $destinationParent -Force | Out-Null
   }
 
-  $staging = New-DreamSkinPackageTempDirectory
+  $staging = New-DreamSkinPackageTempDirectory -StateRoot $StateRoot
   try {
     $extension = [System.IO.Path]::GetExtension($source).ToLowerInvariant()
     $imageName = 'background' + $extension
@@ -191,10 +200,10 @@ function New-DreamSkinThemePackageFromImage {
     }
     Write-DreamSkinTheme -ThemeDirectory $staging -Theme ([pscustomobject]$theme)
     $package = Export-DreamSkinThemePackage -ThemeDirectory $staging -Mode Deployment `
-      -Destination $destinationPath
+      -Destination $destinationPath -StateRoot $StateRoot
     return [pscustomobject]@{ Id = $Id; Name = $resolvedName; Package = $package }
   } finally {
-    Remove-DreamSkinPackageTempDirectory -Path $staging
+    Remove-DreamSkinPackageTempDirectory -Path $staging -StateRoot $StateRoot
   }
 }
 
@@ -236,7 +245,7 @@ function Expand-DreamSkinThemePackageSafely {
 function Import-DreamSkinThemePackage {
   param(
     [Parameter(Mandatory = $true)][string]$PackagePath,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'),
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot),
     [switch]$Force
   )
   $package = [System.IO.Path]::GetFullPath($PackagePath)
@@ -244,7 +253,7 @@ function Import-DreamSkinThemePackage {
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
   Ensure-DreamSkinManagedDirectory -Path $paths.Saved -Root $paths.Root
-  $staging = New-DreamSkinPackageTempDirectory
+  $staging = New-DreamSkinPackageTempDirectory -StateRoot $StateRoot
   try {
     Expand-DreamSkinThemePackageSafely -PackagePath $package -Destination $staging
     $manifestPath = Join-Path $staging '.dreamskin-package.json'
@@ -300,6 +309,6 @@ function Import-DreamSkinThemePackage {
       Project = Read-DreamSkinThemeProjectMetadata -ThemeDirectory $destination
     }
   } finally {
-    Remove-DreamSkinPackageTempDirectory -Path $staging
+    Remove-DreamSkinPackageTempDirectory -Path $staging -StateRoot $StateRoot
   }
 }

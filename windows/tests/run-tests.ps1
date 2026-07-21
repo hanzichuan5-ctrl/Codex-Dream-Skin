@@ -8,10 +8,63 @@ $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $Root 'scripts\theme-project-windows.ps1')
 . (Join-Path $Root 'scripts\theme-package-windows.ps1')
 
-$temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) "codex-dream-skin-tests-$PID-$([guid]::NewGuid().ToString('N'))"
+$RepositoryRoot = Split-Path -Parent $Root
+$testTempBase = Join-Path $RepositoryRoot 'runtime-data\temp'
+New-Item -ItemType Directory -Path $testTempBase -Force | Out-Null
+$temporaryRoot = Join-Path $testTempBase "codex-dream-skin-tests-$PID-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $temporaryRoot | Out-Null
 
 try {
+  $settingsProject = Join-Path $temporaryRoot 'settings-project'
+  New-Item -ItemType Directory -Path $settingsProject | Out-Null
+  $configuredState = Join-Path $settingsProject 'runtime-data'
+  $settingsPath = Write-DreamSkinSettings -ProjectRoot $settingsProject -StateRoot $configuredState
+  if ((Resolve-DreamSkinStateRoot -ProjectRoot $settingsProject) -cne $configuredState -or
+    -not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+    throw 'Project-local Dream Skin settings did not resolve the configured data root.'
+  }
+  $outsideRejected = $false
+  try { $null = Resolve-DreamSkinStateRoot -ProjectRoot $settingsProject -StateRoot $temporaryRoot } catch {
+    $outsideRejected = $true
+  }
+  if (-not $outsideRejected) { throw 'Dream Skin accepted a data root outside its project.' }
+  $projectRootRejected = $false
+  try { $null = Resolve-DreamSkinStateRoot -ProjectRoot $settingsProject -StateRoot $settingsProject } catch {
+    $projectRootRejected = $true
+  }
+  if (-not $projectRootRejected) { throw 'Dream Skin accepted the project root itself as mutable dataRoot.' }
+
+  $maintenanceState = Join-Path $temporaryRoot 'maintenance-state'
+  $maintenancePaths = Get-DreamSkinDataPaths -StateRoot $maintenanceState
+  New-Item -ItemType Directory -Path $maintenancePaths.Logs, $maintenancePaths.Temp -Force | Out-Null
+  $activeLog = Join-Path $maintenancePaths.Logs 'injector.log'
+  [System.IO.File]::WriteAllBytes($activeLog, ([byte[]](1..128)))
+  1..5 | ForEach-Object {
+    $history = Join-Path $maintenancePaths.Logs ("history-$_.log")
+    [System.IO.File]::WriteAllBytes($history, ([byte[]](1..80)))
+    (Get-Item -LiteralPath $history).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(-10 + $_)
+  }
+  Invoke-DreamSkinLogMaintenance -StateRoot $maintenanceState -ActiveLogPaths @($activeLog) `
+    -MaxFileBytes 100 -MaxHistoryFiles 3 -MaxTotalBytes 200
+  $remainingLogs = @(Get-ChildItem -LiteralPath $maintenancePaths.Logs -File -Force)
+  if ((Test-Path -LiteralPath $activeLog) -or $remainingLogs.Count -gt 3 -or
+    [int64](($remainingLogs | Measure-Object Length -Sum).Sum) -gt 200) {
+    throw 'Dream Skin log rotation did not enforce file, history, and total-size limits.'
+  }
+
+  $oldTemp = Join-Path $maintenancePaths.Temp ('codex-dream-skin-package-' + ('a' * 32))
+  $youngTemp = Join-Path $maintenancePaths.Temp ('codex-dream-skin-package-' + ('b' * 32))
+  $userTemp = Join-Path $maintenancePaths.Temp 'keep-user-folder'
+  New-Item -ItemType Directory -Path $oldTemp, $youngTemp, $userTemp | Out-Null
+  (Get-Item -LiteralPath $oldTemp).LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-25)
+  (Get-Item -LiteralPath $youngTemp).LastWriteTimeUtc = [DateTime]::UtcNow.AddHours(-23)
+  $null = Remove-DreamSkinStaleTempDirectories -StateRoot $maintenanceState
+  if ((Test-Path -LiteralPath $oldTemp) -or -not (Test-Path -LiteralPath $youngTemp) -or
+    -not (Test-Path -LiteralPath $userTemp)) {
+    throw 'Dream Skin stale-temp cleanup removed an unsafe target or kept an expired managed directory.'
+  }
+  Remove-Item -LiteralPath $settingsProject, $maintenanceState -Recurse -Force
+
   $runtimeSourceName = 'runtime source ' + (-join @([char]0x6D4B, [char]0x8BD5))
   $runtimeSourceRoot = Join-Path $temporaryRoot $runtimeSourceName
   $runtimeStateRoot = Join-Path $temporaryRoot 'runtime-state'
@@ -172,6 +225,7 @@ try {
     "Join-Path `$startMenu 'ChatGPT Dream Skin - Tray.lnk'",
     "Join-Path `$folder 'Dream Skin Theme Manager.lnk'",
     'function Test-DreamSkinOwnedShortcut',
+    '$legacyEngine = Get-DreamSkinRuntimeEnginePaths -StateRoot $script:DreamSkinLegacyStateRoot',
     'Remove-DreamSkinOwnedShortcut -Path $legacyShortcut'
   )) {
     if (-not $installSource.Contains($requiredShortcutBinding)) {

@@ -18,7 +18,7 @@ $SkillRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'theme-package-windows.ps1')
 
 function Stop-DreamSkinManagerTray {
-  $stateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  $stateRoot = Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot
   $engine = Get-DreamSkinRuntimeEnginePaths -StateRoot $stateRoot
   $trayScripts = @(
     [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'tray-dream-skin.ps1')),
@@ -87,7 +87,8 @@ try {
   }
 
   Assert-DreamSkinPort -Port $Port
-  $stateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  $stateRoot = Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot
+  $dataPaths = Get-DreamSkinDataPaths -StateRoot $stateRoot
   switch ($Action) {
     'Install' {
       Invoke-DreamSkinManagerInstall
@@ -115,7 +116,7 @@ try {
       Write-Host 'RESULT:APPLY_OK'
     }
     'Restore' {
-      $backup = Join-Path $stateRoot 'config.before-dream-skin.toml'
+      $backup = Join-Path $dataPaths.Backups 'config.before-dream-skin.toml'
       if (-not (Test-Path -LiteralPath $backup -PathType Leaf)) {
         Write-Host 'RESULT:ALREADY_RESTORED'
         break

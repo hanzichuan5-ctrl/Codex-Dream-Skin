@@ -25,7 +25,10 @@ try {
     }
   }
 
-  $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+  $ProjectRoot = Find-DreamSkinProjectRoot -StartPath $PSScriptRoot
+  $StateRoot = Resolve-DreamSkinStateRoot -ProjectRoot $ProjectRoot -ScriptRoot $PSScriptRoot
+  $null = Write-DreamSkinSettings -ProjectRoot $ProjectRoot -StateRoot $StateRoot
+  $dataPaths = Get-DreamSkinDataPaths -StateRoot $StateRoot
   $themePaths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   $hadActiveTheme = Test-Path -LiteralPath (Join-Path $themePaths.Active 'theme.json') -PathType Leaf
   Ensure-DreamSkinManagedDirectory -Path $themePaths.Root -Root $themePaths.Root
@@ -50,7 +53,8 @@ try {
     }
   }
   $ConfigPath = Join-Path $HOME '.codex\config.toml'
-  $BackupPath = Join-Path $StateRoot 'config.before-dream-skin.toml'
+  Ensure-DreamSkinManagedDirectory -Path $dataPaths.Backups -Root $StateRoot
+  $BackupPath = Join-Path $dataPaths.Backups 'config.before-dream-skin.toml'
   Install-DreamSkinBaseTheme -ConfigPath $ConfigPath -BackupPath $BackupPath
 
   if (-not $NoShortcuts) {
@@ -63,6 +67,7 @@ try {
     $restoreScript = $engine.Restore
     $trayScript = $engine.Tray
     $managerScript = $engine.Manager
+    $legacyEngine = Get-DreamSkinRuntimeEnginePaths -StateRoot $script:DreamSkinLegacyStateRoot
     $portArgument = if ($PortExplicit) { " -Port $Port" } else { '' }
 
     function Test-DreamSkinOwnedShortcut {
@@ -70,7 +75,10 @@ try {
       if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
       $candidate = $shell.CreateShortcut($Path)
       if (-not (Test-DreamSkinPathEqual -Left $candidate.TargetPath -Right $powershell)) { return $false }
-      foreach ($managedScript in @($startScript, $restoreScript, $trayScript, $managerScript)) {
+      foreach ($managedScript in @(
+        $startScript, $restoreScript, $trayScript, $managerScript,
+        $legacyEngine.Start, $legacyEngine.Restore, $legacyEngine.Tray, $legacyEngine.Manager
+      )) {
         if (Test-DreamSkinCommandLineToken -CommandLine $candidate.Arguments -Token $managedScript) {
           return $true
         }

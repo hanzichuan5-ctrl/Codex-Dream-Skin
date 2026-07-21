@@ -1,5 +1,164 @@
 . (Join-Path $PSScriptRoot 'config-utf8.ps1')
 
+$script:DreamSkinSettingsFileName = 'dream-skin-settings.json'
+$script:DreamSkinDefaultDataDirectoryName = 'runtime-data'
+$script:DreamSkinLegacyStateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+
+function Find-DreamSkinProjectRoot {
+  param([string]$StartPath = $PSScriptRoot)
+  $current = [System.IO.Path]::GetFullPath($StartPath)
+  if (Test-Path -LiteralPath $current -PathType Leaf) { $current = Split-Path -Parent $current }
+  $fallback = $null
+  for ($depth = 0; $depth -lt 8 -and $current; $depth++) {
+    if (Test-Path -LiteralPath (Join-Path $current $script:DreamSkinSettingsFileName) -PathType Leaf) {
+      return $current
+    }
+    if (-not $fallback -and
+      (Test-Path -LiteralPath (Join-Path $current '.git')) -and
+      (Test-Path -LiteralPath (Join-Path $current 'windows\scripts') -PathType Container)) {
+      $fallback = $current
+    }
+    $parent = Split-Path -Parent $current
+    if (-not $parent -or $parent -eq $current) { break }
+    $current = $parent
+  }
+  return $fallback
+}
+
+function Get-DreamSkinSettingsPath {
+  param([Parameter(Mandatory = $true)][string]$ProjectRoot)
+  return Join-Path ([System.IO.Path]::GetFullPath($ProjectRoot)) $script:DreamSkinSettingsFileName
+}
+
+function Resolve-DreamSkinStateRoot {
+  param(
+    [string]$StateRoot,
+    [string]$ProjectRoot,
+    [string]$ScriptRoot = $PSScriptRoot,
+    [switch]$AllowLegacyFallback
+  )
+  if (-not $ProjectRoot) { $ProjectRoot = Find-DreamSkinProjectRoot -StartPath $ScriptRoot }
+  if (-not $ProjectRoot) {
+    if ($StateRoot) { return [System.IO.Path]::GetFullPath($StateRoot) }
+    if ($AllowLegacyFallback) { return [System.IO.Path]::GetFullPath($script:DreamSkinLegacyStateRoot) }
+    throw 'Dream Skin project root could not be found. Keep the manager inside the D:\Codex-Dream-Skin project.'
+  }
+  $project = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\')
+  if (-not $StateRoot) {
+    $settingsPath = Get-DreamSkinSettingsPath -ProjectRoot $project
+    if (Test-Path -LiteralPath $settingsPath -PathType Leaf) {
+      try {
+        $settings = (Read-DreamSkinUtf8File -Path $settingsPath) | ConvertFrom-Json -ErrorAction Stop
+      } catch {
+        throw "Dream Skin settings are unreadable: $settingsPath"
+      }
+      if (-not $settings.dataRoot -or "$($settings.dataRoot)".Trim().Length -eq 0) {
+        throw "Dream Skin settings do not contain dataRoot: $settingsPath"
+      }
+      $configured = "$($settings.dataRoot)"
+      $StateRoot = if ([System.IO.Path]::IsPathRooted($configured)) {
+        $configured
+      } else {
+        Join-Path $project $configured
+      }
+    } else {
+      $StateRoot = Join-Path $project $script:DreamSkinDefaultDataDirectoryName
+    }
+  }
+  $resolved = [System.IO.Path]::GetFullPath($StateRoot).TrimEnd('\')
+  if (-not (Test-DreamSkinPathWithin -Path $resolved -Root $project)) {
+    throw "Dream Skin dataRoot must stay inside the project root ${project}: $resolved"
+  }
+  return $resolved
+}
+
+function Write-DreamSkinSettings {
+  param(
+    [Parameter(Mandatory = $true)][string]$ProjectRoot,
+    [Parameter(Mandatory = $true)][string]$StateRoot
+  )
+  $project = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\')
+  $resolved = Resolve-DreamSkinStateRoot -StateRoot $StateRoot -ProjectRoot $project
+  $settingsPath = Get-DreamSkinSettingsPath -ProjectRoot $project
+  $settings = [ordered]@{ schemaVersion = 1; dataRoot = $resolved }
+  Write-DreamSkinUtf8FileAtomically -Path $settingsPath `
+    -Content (($settings | ConvertTo-Json -Depth 3) + "`r`n")
+  return $settingsPath
+}
+
+function Get-DreamSkinDataPaths {
+  param([Parameter(Mandatory = $true)][string]$StateRoot)
+  $root = [System.IO.Path]::GetFullPath($StateRoot)
+  return [pscustomobject]@{
+    Root = $root
+    Logs = Join-Path $root 'logs'
+    Temp = Join-Path $root 'temp'
+    Backups = Join-Path $root 'backups'
+    MigrationBackups = Join-Path $root 'migration-backups'
+  }
+}
+
+function Remove-DreamSkinStaleTempDirectories {
+  param(
+    [Parameter(Mandatory = $true)][string]$StateRoot,
+    [timespan]$MinimumAge = ([timespan]::FromHours(24))
+  )
+  $paths = Get-DreamSkinDataPaths -StateRoot $StateRoot
+  if (-not (Test-Path -LiteralPath $paths.Temp -PathType Container)) { return @() }
+  $cutoff = [DateTime]::UtcNow.Subtract($MinimumAge)
+  $removed = @()
+  foreach ($directory in @(Get-ChildItem -LiteralPath $paths.Temp -Directory -Force -ErrorAction Stop |
+      Where-Object { $_.Name -match '^codex-dream-skin-[a-z0-9-]+-[a-f0-9]{32}$' -and $_.LastWriteTimeUtc -lt $cutoff })) {
+    Assert-DreamSkinNoReparseComponents -Path $directory.FullName
+    Remove-Item -LiteralPath $directory.FullName -Recurse -Force -ErrorAction Stop
+    $removed += $directory.FullName
+  }
+  return @($removed)
+}
+
+function Invoke-DreamSkinLogMaintenance {
+  param(
+    [Parameter(Mandatory = $true)][string]$StateRoot,
+    [string[]]$ActiveLogPaths = @(),
+    [int64]$MaxFileBytes = 10MB,
+    [int]$MaxHistoryFiles = 20,
+    [int64]$MaxTotalBytes = 100MB
+  )
+  $paths = Get-DreamSkinDataPaths -StateRoot $StateRoot
+  Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
+  Ensure-DreamSkinManagedDirectory -Path $paths.Logs -Root $paths.Root
+  $active = @{}
+  foreach ($path in $ActiveLogPaths) {
+    if (-not $path) { continue }
+    $full = [System.IO.Path]::GetFullPath($path)
+    if (-not (Test-DreamSkinPathWithin -Path $full -Root $paths.Logs)) {
+      throw "Active log path must stay inside the Dream Skin logs directory: $full"
+    }
+    $active[$full.ToLowerInvariant()] = $true
+    if ((Test-Path -LiteralPath $full -PathType Leaf) -and (Get-Item -LiteralPath $full).Length -ge $MaxFileBytes) {
+      $item = Get-Item -LiteralPath $full
+      $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss-fff')
+      $archive = Join-Path $paths.Logs ("{0}.{1}{2}" -f $item.BaseName, $stamp, $item.Extension)
+      Move-Item -LiteralPath $full -Destination $archive -ErrorAction Stop
+    }
+  }
+  $history = @(Get-ChildItem -LiteralPath $paths.Logs -File -Recurse -Force -ErrorAction Stop |
+    Where-Object { -not $active.ContainsKey($_.FullName.ToLowerInvariant()) } |
+    Sort-Object LastWriteTimeUtc, Name)
+  while ($history.Count -gt $MaxHistoryFiles) {
+    Remove-Item -LiteralPath $history[0].FullName -Force -ErrorAction Stop
+    $history = @($history | Select-Object -Skip 1)
+  }
+  $allFiles = @(Get-ChildItem -LiteralPath $paths.Logs -File -Recurse -Force -ErrorAction Stop)
+  $total = [int64](($allFiles | Measure-Object Length -Sum).Sum)
+  foreach ($oldest in @($history)) {
+    if ($total -le $MaxTotalBytes) { break }
+    $length = [int64]$oldest.Length
+    Remove-Item -LiteralPath $oldest.FullName -Force -ErrorAction Stop
+    $total -= $length
+  }
+}
+
 function Enter-DreamSkinOperationLock {
   $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
   $mutex = [System.Threading.Mutex]::new($false, "Local\CodexDreamSkin.$sid.Operation")
@@ -49,7 +208,7 @@ function Test-DreamSkinPathWithin {
 }
 
 function Get-DreamSkinRuntimeEnginePaths {
-  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  param([string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot))
   $root = Join-Path ([System.IO.Path]::GetFullPath($StateRoot)) 'engine'
   $scripts = Join-Path $root 'scripts'
   return [pscustomobject]@{
@@ -138,6 +297,7 @@ function Install-DreamSkinRuntimeEngine {
     'scripts\injector.mjs',
     'scripts\install-after-codex-exits.ps1',
     'scripts\install-dream-skin.ps1',
+    'scripts\migrate-dream-skin-data.ps1',
     'scripts\restore-dream-skin.ps1',
     'scripts\start-dream-skin.ps1',
     'scripts\theme-manager.ps1',

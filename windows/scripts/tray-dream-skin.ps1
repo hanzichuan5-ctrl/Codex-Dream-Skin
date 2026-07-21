@@ -11,7 +11,9 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 
 Assert-DreamSkinPort -Port $Port
 $SkillRoot = Split-Path -Parent $PSScriptRoot
-$StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
+$StateRoot = Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot
+$null = Remove-DreamSkinStaleTempDirectories -StateRoot $StateRoot
+$null = Invoke-DreamSkinLogMaintenance -StateRoot $StateRoot
 $paths = Initialize-DreamSkinThemeStore -SkillRoot $SkillRoot -StateRoot $StateRoot
 $null = Sync-DreamSkinLocalThemeLibrary -StateRoot $StateRoot
 $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source

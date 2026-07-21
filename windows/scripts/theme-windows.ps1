@@ -90,7 +90,7 @@ function Assert-DreamSkinImageFile {
 }
 
 function Get-DreamSkinThemePaths {
-  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  param([string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot))
   $fullRoot = [System.IO.Path]::GetFullPath($StateRoot)
   return [pscustomobject]@{
     Root = $fullRoot
@@ -209,7 +209,7 @@ function Set-DreamSkinThemeLayoutMode {
 function Initialize-DreamSkinThemeStore {
   param(
     [Parameter(Mandatory = $true)][string]$SkillRoot,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   foreach ($directory in @($paths.Root, $paths.Active, $paths.Saved, $paths.Images)) {
@@ -264,7 +264,7 @@ function Initialize-DreamSkinThemeStore {
 function Set-DreamSkinLocalThemeLibrary {
   param(
     [Parameter(Mandatory = $true)][string]$LibraryRoot,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
@@ -279,7 +279,7 @@ function Set-DreamSkinLocalThemeLibrary {
 }
 
 function Get-DreamSkinLocalThemeLibrary {
-  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  param([string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot))
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   if (-not (Test-Path -LiteralPath $paths.LocalLibraryFile -PathType Leaf)) { return $null }
   Assert-DreamSkinNoReparseComponents -Path $paths.LocalLibraryFile
@@ -294,7 +294,7 @@ function Get-DreamSkinLocalThemeLibrary {
 function Sync-DreamSkinLocalThemeLibrary {
   param(
     [string]$LibraryRoot,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
@@ -341,7 +341,7 @@ function Set-DreamSkinActiveTheme {
     [Parameter(Mandatory = $true)][string]$ImagePath,
     [AllowNull()][object]$Theme,
     [string]$Name,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
@@ -404,7 +404,7 @@ function Set-DreamSkinActiveTheme {
 function Save-DreamSkinCurrentTheme {
   param(
     [Parameter(Mandatory = $true)][string]$Name,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $trimmed = $Name.Trim()
   if (-not $trimmed -or $trimmed.Length -gt 80 -or $trimmed -match '[\u0000-\u001f]') {
@@ -434,7 +434,7 @@ function Save-DreamSkinCurrentTheme {
 
 function Get-DreamSkinSavedThemes {
   param(
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'),
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot),
     [switch]$SkipImageMetadata
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
@@ -458,7 +458,7 @@ function Get-DreamSkinSavedThemes {
 function Use-DreamSkinSavedTheme {
   param(
     [Parameter(Mandatory = $true)][string]$ThemeDirectory,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
@@ -475,7 +475,7 @@ function Use-DreamSkinSavedTheme {
 function Set-DreamSkinPaused {
   param(
     [Parameter(Mandatory = $true)][bool]$Paused,
-    [string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin')
+    [string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot)
   )
   $paths = Get-DreamSkinThemePaths -StateRoot $StateRoot
   Ensure-DreamSkinManagedDirectory -Path $paths.Root -Root $paths.Root
@@ -490,6 +490,6 @@ function Set-DreamSkinPaused {
 }
 
 function Test-DreamSkinPaused {
-  param([string]$StateRoot = (Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'))
+  param([string]$StateRoot = (Resolve-DreamSkinStateRoot -ScriptRoot $PSScriptRoot))
   return (Test-Path -LiteralPath (Get-DreamSkinThemePaths -StateRoot $StateRoot).PauseFile -PathType Leaf)
 }

@@ -7,6 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $WindowsRoot = Split-Path -Parent $PSScriptRoot
 $RepositoryRoot = Split-Path -Parent $WindowsRoot
+$runtimeTemp = Join-Path $RepositoryRoot 'runtime-data\temp'
 $output = [System.IO.Path]::GetFullPath($OutputPath)
 if ([System.IO.Path]::GetExtension($output) -cne '.zip') {
   throw 'GUI 客户端输出文件必须使用 .zip 扩展名。'
@@ -27,7 +28,7 @@ if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
 }
 
 $token = [guid]::NewGuid().ToString('N')
-$staging = Join-Path ([System.IO.Path]::GetTempPath()) "dream-skin-gui-$token"
+$staging = Join-Path $runtimeTemp "codex-dream-skin-gui-$token"
 $stagingWindows = Join-Path $staging 'windows'
 try {
   New-Item -ItemType Directory -Path $stagingWindows -Force | Out-Null
@@ -84,7 +85,7 @@ Dream Skin 图形化安装包
   if (-not $archiveCreated) { throw 'Dream Skin GUI 客户端压缩失败。' }
   Write-Host "Dream Skin GUI 客户端已生成：$output"
 } finally {
-  $fullTemp = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+  $fullTemp = [System.IO.Path]::GetFullPath($runtimeTemp).TrimEnd('\') + '\'
   $fullStaging = [System.IO.Path]::GetFullPath($staging)
   if ((Test-Path -LiteralPath $fullStaging) -and $fullStaging.StartsWith($fullTemp,
     [System.StringComparison]::OrdinalIgnoreCase)) {

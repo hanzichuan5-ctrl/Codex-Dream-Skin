@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Collections.Generic;
 using System.Windows.Forms;
 
 internal static class DreamSkinManagerLauncher
@@ -11,13 +12,17 @@ internal static class DreamSkinManagerLauncher
         try
         {
             string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string[] candidates =
+            List<string> candidates = new List<string>
             {
                 Path.Combine(baseDirectory, "windows", "scripts", "theme-manager.ps1"),
-                Path.Combine(baseDirectory, "scripts", "theme-manager.ps1"),
-                Path.Combine(localAppData, "CodexDreamSkin", "engine", "scripts", "theme-manager.ps1")
+                Path.Combine(baseDirectory, "scripts", "theme-manager.ps1")
             };
+            DirectoryInfo cursor = new DirectoryInfo(baseDirectory);
+            for (int depth = 0; depth < 8 && cursor != null; depth++, cursor = cursor.Parent)
+            {
+                candidates.Add(Path.Combine(cursor.FullName, "windows", "scripts", "theme-manager.ps1"));
+                candidates.Add(Path.Combine(cursor.FullName, "runtime-data", "engine", "scripts", "theme-manager.ps1"));
+            }
 
             string script = null;
             foreach (string candidate in candidates)
