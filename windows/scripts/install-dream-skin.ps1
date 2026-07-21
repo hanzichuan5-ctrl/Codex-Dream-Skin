@@ -67,6 +67,7 @@ try {
     $restoreScript = $engine.Restore
     $trayScript = $engine.Tray
     $managerScript = $engine.Manager
+    $legacyEngine = Get-DreamSkinRuntimeEnginePaths -StateRoot $script:DreamSkinLegacyStateRoot
     $portArgument = if ($PortExplicit) { " -Port $Port" } else { '' }
 
     function Test-DreamSkinOwnedShortcut {
@@ -74,7 +75,10 @@ try {
       if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
       $candidate = $shell.CreateShortcut($Path)
       if (-not (Test-DreamSkinPathEqual -Left $candidate.TargetPath -Right $powershell)) { return $false }
-      foreach ($managedScript in @($startScript, $restoreScript, $trayScript, $managerScript)) {
+      foreach ($managedScript in @(
+        $startScript, $restoreScript, $trayScript, $managerScript,
+        $legacyEngine.Start, $legacyEngine.Restore, $legacyEngine.Tray, $legacyEngine.Manager
+      )) {
         if (Test-DreamSkinCommandLineToken -CommandLine $candidate.Arguments -Token $managedScript) {
           return $true
         }

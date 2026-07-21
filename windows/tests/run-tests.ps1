@@ -225,6 +225,7 @@ try {
     "Join-Path `$startMenu 'ChatGPT Dream Skin - Tray.lnk'",
     "Join-Path `$folder 'Dream Skin Theme Manager.lnk'",
     'function Test-DreamSkinOwnedShortcut',
+    '$legacyEngine = Get-DreamSkinRuntimeEnginePaths -StateRoot $script:DreamSkinLegacyStateRoot',
     'Remove-DreamSkinOwnedShortcut -Path $legacyShortcut'
   )) {
     if (-not $installSource.Contains($requiredShortcutBinding)) {
