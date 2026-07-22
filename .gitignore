@@ -11,14 +11,10 @@ docs/readme-preview.html
 release/
 runtime/
 
-# local agent context
-AGENTS.md
+# Local, temporary agent state
 TASK_PROGRESS.md
 
-incoming-assets/
-local-themes/**
-!local-themes/README.md
-!local-themes/_template/
-!local-themes/_template/**
-!local-themes/gojo-blue-crystal/
-!local-themes/gojo-blue-crystal/**
+# Keep extracted release copies out of Git. The complete portable archive is
+# already tracked as dist/Dream-Skin-GUI-Ready.zip.
+dist/Dream-Skin-GUI-Ready/
+dist/使用说明.txt
